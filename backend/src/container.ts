@@ -35,7 +35,7 @@ import { PointsRepository } from './modules/points/points.repository';
 import { pointsRoutes } from './modules/points/points.routes';
 import { PointsService } from './modules/points/points.service';
 import type { PointsAwardedEvent } from './modules/points/points.service';
-import type { ConfigChangedEvent } from './shared/events';
+import type { AttendanceConfirmedEvent, ConfigChangedEvent, CourseCompletedEvent } from './shared/events';
 import { releasedPlatform } from './modules/settings/app-version.rules';
 import { RankRepository } from './modules/ranks/rank.repository';
 import { rankRoutes } from './modules/ranks/rank.routes';
@@ -82,6 +82,8 @@ import { StreakService } from './modules/streak/streak.service';
 import { AttendanceRepository } from './modules/attendance/attendance.repository';
 import { attendanceRoutes } from './modules/attendance/attendance.routes';
 import { AttendanceService } from './modules/attendance/attendance.service';
+import { CourseProgressRepository } from './modules/courses/course-progress.repository';
+import { CourseProgressService } from './modules/courses/course-progress.service';
 // [imports:feature-modules] (one line per module, keep alphabetical)
 
 /** Everything the HTTP layer and the scheduled jobs need, wired once at startup. */
@@ -269,6 +271,15 @@ export function buildContainer(overrides: ContainerOverrides = {}): Container {
     audit,
   );
   services.attendance = attendance;
+  // A confirmed session advances the learner's challenges and course; a finished course may open a rank.
+  const courseProgress = new CourseProgressService(new CourseProgressRepository(), audit);
+  eventBus.on<AttendanceConfirmedEvent>(DomainEvents.ATTENDANCE_CONFIRMED, (e) =>
+    challenges.recordConfirmedAttendance(e),
+  );
+  eventBus.on<AttendanceConfirmedEvent>(DomainEvents.ATTENDANCE_CONFIRMED, (e) =>
+    courseProgress.recordConfirmedAttendance(e),
+  );
+  eventBus.on<CourseCompletedEvent>(DomainEvents.COURSE_COMPLETED, (e) => ranks.reevaluate(e.memberId));
   // [modules:feature-modules]
 
   // ---- routers ----

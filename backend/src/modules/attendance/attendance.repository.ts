@@ -3,6 +3,7 @@ import type { AttendanceStatus } from './attendance.rules';
 
 export interface ReviewSessionRow {
   id: string;
+  branchId: string;
   title: string | null;
   status: string;
   sessionType: string;
@@ -57,7 +58,7 @@ export class AttendanceRepository {
   /** Null unless the session exists and belongs to the coach. */
   ownSession(coachId: string, sessionId: string): Promise<ReviewSessionRow | null> {
     return sql.one(
-      `SELECT s.id, s.title, s.status, s.session_type_code AS session_type, s.is_exam, s.starts_at,
+      `SELECT s.id, s.branch_id, s.title, s.status, s.session_type_code AS session_type, s.is_exam, s.starts_at,
               s.on_time_grace_minutes AS grace_minutes, COALESCE(s.max_dp_override, st.max_dp) AS max_dp,
               COALESCE(s.counts_daily_limit, st.counts_daily_limit) AS counts_daily_limit
          FROM sessions s

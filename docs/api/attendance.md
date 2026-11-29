@@ -143,3 +143,19 @@ Chỉ buổi `CONFIRMED_PASS` mới phát sinh điểm.
 - Lỗi khác (buổi không phải của mình, chưa bắt đầu, đã huỷ, lỗi hệ thống) làm **cả lô** thất bại, không lưu gì.
 - Gửi lại cùng một lô không cộng điểm lần nữa.
 - Khi trao thái độ mà Coach sắp hết lượt: một số người được trao, số còn lại có cảnh báo `COACH_ATTITUDE_LIMIT`.
+
+## Sau khi một buổi được tính (ATT-06)
+
+Mỗi buổi **Đạt và được tính** (tức không phải buổi thường thứ hai trong ngày) phát event nội bộ `ATTENDANCE_CONFIRMED` đúng một lần, trong cùng transaction: nếu một bước dưới đây lỗi thì cả lần xác nhận bị huỷ. Buổi Academy/kiểm tra và Workshop/Sparring cũng được tính. FE không cần gọi thêm API.
+
+### Thử thách
+
+Thử thách đang mở, hoàn thành bằng điểm danh (`completionMethod: ATTENDANCE`) mà học viên đã được tham gia sẽ tăng 1 tiến độ: buổi kiểm tra tính cho ngữ cảnh `EXAM`, buổi Workshop cho `WORKSHOP`, buổi khác cho `SESSION`. Đủ mục tiêu thì chuyển sang chờ Coach xác nhận thưởng. Thời hạn thử thách so với **thời điểm xác nhận**.
+
+### Tiến độ khoá học
+
+- Khoá được tính: khoá mà gói bị trừ lượt mở ra; gói không gắn khoá thì lấy khoá của lớp. Không có cả hai thì bỏ qua.
+- Gói thử và gói từ 31 ngày trở xuống **không** tính khoá.
+- Mỗi buổi cộng 1 bài (tự tạo ghi danh ở buổi đầu; ghi danh đã bỏ thì tạo mới).
+- Đủ số bài của khoá: ghi danh chuyển `COMPLETED`, hệ thống xét lại hạng ngay (điều kiện khoá học của hạng). Chưa có điểm thưởng hay thông báo hoàn thành khoá.
+- Audit `COURSE_PROGRESS_UPDATED` / `COURSE_COMPLETED`. Học viên xem tiến độ ở `GET /courses`.

@@ -1,8 +1,10 @@
 import { AppError, conflict, notFound, unprocessable } from '../../common/errors/app-error';
+import { DomainEvents, eventBus } from '../../common/events/event-bus';
 import { clock } from '../../common/utils/clock';
 import { localDate, monthStartOf, startOfLocalDay } from '../../common/utils/time';
 import { env } from '../../config/env';
 import { db } from '../../db/database';
+import type { AttendanceConfirmedEvent } from '../../shared/events';
 import type { MembershipPort } from '../../shared/ports';
 import type { AuditService } from '../audit/audit.service';
 import { NotificationEvent } from '../notifications/notification.events';
@@ -81,6 +83,8 @@ const SKIPPABLE = new Set([
 
 /** What a passed session earns. */
 interface Grade {
+  /** False for a second regular pass of the day: no points, challenge or course progress. */
+  counted: boolean;
   completedOn: string;
   countsDailyLimit: boolean;
   dp: number;
@@ -251,6 +255,21 @@ export class AttendanceService {
     } else {
       await this.tellBelowThreshold(memberId, session, after.id, threshold);
     }
+    // Last, so that what the listeners announce (challenge reached, new rank) follows the session itself.
+    if (grade?.counted) {
+      await eventBus.emit(DomainEvents.ATTENDANCE_CONFIRMED, {
+        attendanceId: after.id,
+        memberId,
+        sessionId: session.id,
+        branchId: session.branchId,
+        sessionDate: grade.completedOn,
+        completionPct: completionPercent as number,
+        isExam: session.isExam,
+        sessionType: session.sessionType,
+        confirmedBy: coachId,
+        membershipId: after.membershipId,
+      } satisfies AttendanceConfirmedEvent);
+    }
     return this.result(session.id, memberId, after, decision.charge === 'REFUND', grade?.warnings ?? refused);
   }
 
@@ -283,6 +302,7 @@ export class AttendanceService {
     const day = await this.repo.dayPasses(memberId, completedOn, row.id);
     if (session.countsDailyLimit && day.limitUsed) {
       return {
+        counted: false,
         completedOn,
         countsDailyLimit: false,
         dp: 0,
@@ -293,6 +313,7 @@ export class AttendanceService {
     }
 
     const grade: Grade = {
+      counted: true,
       completedOn,
       countsDailyLimit: session.countsDailyLimit,
       dp: 0,
