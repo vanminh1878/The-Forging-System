@@ -362,3 +362,15 @@ Sau khi không còn gói `ACTIVE`:
 - Tài khoản được nhân viên mở lại tay sau khi gói kết thúc **không** bị đóng băng lại; chỉ gói kết thúc sau lần đổi trạng thái đó mới đóng băng tiếp.
 
 Audit `MEMBERSHIP_EXPIRED` / `MEMBERSHIP_COMPLETED` / `MEMBERSHIP_ACTIVATED` với `actor_id` trống (hệ thống).
+
+## MJOB-02 — HVP Marks theo trạng thái tài khoản
+
+Chốt ngày 29/11/2026: đóng băng **không** khoá Marks (khác đặc tả v1.0).
+
+| Trạng thái | Số dư Marks | Đổi quà Armory |
+|---|---|---|
+| `ACTIVE` | Giữ | Được |
+| `FROZEN` | Giữ, đóng băng không ghi dòng sổ cái nào | Được (`canRedeem = true`) |
+| `INACTIVE` | Giữ | Không (`MEMBER_INACTIVE`) |
+
+Kích hoạt lại gói đưa tài khoản về `ACTIVE`, số dư và đơn đang chờ nhận giữ nguyên.
