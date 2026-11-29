@@ -1,20 +1,24 @@
 import { DomainEvents, eventBus } from '../../common/events/event-bus';
 import { clock } from '../../common/utils/clock';
 import { logger } from '../../common/utils/logger';
-import { localDate } from '../../common/utils/time';
+import { addDays, addMonthsToDate, localDate, startOfLocalDay } from '../../common/utils/time';
+import { env } from '../../config/env';
 import { db } from '../../db/database';
 import type { MembershipEvent } from '../../shared/events';
 import type { AuditService } from '../audit/audit.service';
 import type { MemberService } from '../members/member.service';
+import { INACTIVE_ACCOUNT_MESSAGE } from '../members/member.types';
 import { NotificationEvent } from '../notifications/notification.events';
 import type { NotifierPort } from '../notifications/notification.service';
+import type { SettingsService } from '../settings/settings.service';
 import type {
   LifecycleMemberRow,
   MembershipLifecycleRepository,
   OpenPackageRow,
+  QuietMemberRow,
 } from './membership-lifecycle.repository';
 import type { MembershipRepository } from './membership.repository';
-import { endingOf, formatDmy, periodFrom } from './membership.rules';
+import { endingOf, formatDmy, inactivityOf, latestDate, periodFrom } from './membership.rules';
 import type { PackageEnding } from './membership.rules';
 
 /** Names listed in a staff summary before it switches to "và N người khác". */
@@ -36,6 +40,7 @@ export class MembershipLifecycleService {
     private readonly notifier: NotifierPort,
     private readonly audit: AuditService,
     private readonly members: MemberService,
+    private readonly settings: SettingsService,
   ) {}
 
   /**
@@ -64,6 +69,78 @@ export class MembershipLifecycleService {
         `${frozen.length} học viên vừa bị đóng băng vì hết gói: ${listNames(frozen)}. Cần tư vấn gia hạn.`,
       );
     return lines.length > 0 ? lines : ['Không có gói tập nào cần xử lý.'];
+  }
+
+  /**
+   * MJOB-03: turns learners INACTIVE after `membership.inactive_months` without a package or any
+   * activity, and warns them `membership.inactive_warn_days` days before.
+   */
+  async runInactivity(now: Date = clock.now()): Promise<string[]> {
+    const today = localDate(now);
+    const months = await this.settings.getNumber('membership.inactive_months');
+    const warnDays = await this.settings.getNumber('membership.inactive_warn_days');
+    // A rough cut for the query (a few days wide because months differ in length).
+    const quietSince = startOfLocalDay(addDays(addMonthsToDate(today, -months), warnDays + 4));
+    const lines: string[] = [];
+    const turned: string[] = [];
+    for (const m of await this.repo.quietMembers(quietSince, env.APP_TIMEZONE)) {
+      const { step, deadline, daysLeft } = inactivityOf({ anchor: anchorOf(m), today, months, warnDays });
+      if (step === 'WAIT') continue;
+      await this.isolated(m.id, lines, async () => {
+        if (step === 'WARN') {
+          if (await this.warnInactivity(m.id, deadline, daysLeft))
+            lines.push(`${m.fullName}: cảnh báo, còn ${daysLeft} ngày.`);
+        } else if (await this.inactivate(m.id, months, deadline)) {
+          lines.push(`${m.fullName}: chuyển sang không hoạt động.`);
+          turned.push(m.fullName);
+        }
+      });
+    }
+    if (turned.length > 0)
+      await this.notifier.notifyStaff(
+        'ADMIN',
+        NotificationEvent.ACCOUNT_INACTIVE,
+        'Học viên chuyển Inactive',
+        `${turned.length} học viên vừa chuyển sang không hoạt động: ${listNames(turned)}.`,
+      );
+    return lines.length > 0 ? lines : ['Không có tài khoản nào cần xử lý.'];
+  }
+
+  /** False when this deadline was already announced. */
+  private warnInactivity(memberId: string, deadline: string, daysLeft: number): Promise<boolean> {
+    return this.notifier.notifyMember({
+      userId: memberId,
+      event: NotificationEvent.INACTIVE_WARNING,
+      title: 'ĐÃ LÂU BẠN CHƯA QUAY LẠI',
+      body:
+        `Tài khoản sẽ chuyển sang không hoạt động sau ${daysLeft} ngày nữa (${formatDmy(deadline)}). ` +
+        'DP, hạng và HVP Marks của bạn vẫn được lưu.',
+      dedupeKey: `inactive-warning:${memberId}:${deadline}`,
+    });
+  }
+
+  /** False when the member changed since the query (a package was activated, or already inactive). */
+  private async inactivate(memberId: string, months: number, deadline: string): Promise<boolean> {
+    const member = await this.repo.lockMember(memberId);
+    if (!member || member.status === 'INACTIVE') return false;
+    if ((await this.repo.activePackage(memberId)) || (await this.repo.scheduledPackage(memberId)))
+      return false;
+    await this.members.changeStatus({
+      memberId,
+      status: 'INACTIVE',
+      reason: `Không hoạt động quá ${months} tháng (hệ thống tự động)`,
+      by: null,
+      via: 'BATCH',
+      notifyMember: false,
+    });
+    await this.notifier.notifyMember({
+      userId: memberId,
+      event: NotificationEvent.ACCOUNT_INACTIVE,
+      title: 'TÀI KHOẢN KHÔNG HOẠT ĐỘNG',
+      body: INACTIVE_ACCOUNT_MESSAGE,
+      dedupeKey: `inactive:${memberId}:${deadline}`,
+    });
+    return true;
   }
 
   /** Runs with the member row locked. Null when nothing changed. */
@@ -185,6 +262,16 @@ const ENDING_LABEL: Record<PackageEnding, string> = {
   EXPIRED: 'đã hết hạn',
   COMPLETED: 'đã dùng hết buổi',
 };
+
+/** The 12 months count from the latest sign that the member was around. */
+function anchorOf(m: QuietMemberRow): string {
+  return latestDate(
+    localDate(m.joinedAt),
+    m.lastActivityAt && localDate(m.lastActivityAt),
+    m.reopenedAt && localDate(m.reopenedAt),
+    m.lastPackageEnd,
+  );
+}
 
 function listNames(names: string[]): string {
   const rest = names.length - NAMES_IN_SUMMARY;

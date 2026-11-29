@@ -374,3 +374,14 @@ Chốt ngày 29/11/2026: đóng băng **không** khoá Marks (khác đặc tả 
 | `INACTIVE` | Giữ | Không (`MEMBER_INACTIVE`) |
 
 Kích hoạt lại gói đưa tài khoản về `ACTIVE`, số dư và đơn đang chờ nhận giữ nguyên.
+
+## MJOB-03 — Job tài khoản không hoạt động (`inactive`)
+
+Chạy 00:30 hằng ngày, chạy lại không đổi kết quả.
+
+- **Xét:** học viên chưa `INACTIVE`, không có gói `ACTIVE` hoặc `SCHEDULED`, không phải nhân viên, không phải tài khoản đã gộp.
+- **Mốc tính:** ngày muộn nhất trong hoạt động cuối (check-in; đăng nhập **không** tính), ngày gói cuối kết thúc, ngày tạo tài khoản, ngày nhân viên mở lại tài khoản. Ngày tính theo `APP_TIMEZONE`.
+- **Hạn:** mốc + `membership.inactive_months` tháng lịch (mặc định 12; 29/02 → 28/02).
+- Từ ngày hạn: chuyển `INACTIVE` (kênh `BATCH`), học viên nhận `ACCOUNT_INACTIVE`, admin nhận một thông báo tổng. DP, hạng, Marks giữ nguyên.
+- Trong `membership.inactive_warn_days` ngày trước hạn (mặc định 30; 0 = tắt): gửi `INACTIVE_WARNING`, mỗi hạn một lần.
+- Tài khoản đã quá hạn ngay lần chạy đầu tiên bị chuyển luôn, không có cảnh báo trước.

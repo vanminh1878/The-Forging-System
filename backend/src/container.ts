@@ -243,6 +243,7 @@ export function buildContainer(overrides: ContainerOverrides = {}): Container {
     notifications,
     audit,
     services.members,
+    settings,
   );
   // Hourly: a used-up package closes as soon as the coach has graded its last session.
   registerJob({
@@ -250,6 +251,12 @@ export function buildContainer(overrides: ContainerOverrides = {}): Container {
     name: 'Đóng gói tập hết hạn',
     cron: '15 * * * *',
     run: ({ now }) => lifecycle.runExpiry(now),
+  });
+  registerJob({
+    key: 'inactive',
+    name: 'Chuyển tài khoản không hoạt động',
+    cron: '30 0 * * *',
+    run: ({ now }) => lifecycle.runInactivity(now),
   });
   registerJob({
     key: 'sessions',

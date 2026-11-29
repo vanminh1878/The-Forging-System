@@ -5,6 +5,7 @@ Vai trò xem [README](README.md). Tất cả endpoint chỉ dành cho **A** (`AD
 | `key` | Việc | Lịch | Chi tiết |
 |---|---|---|---|
 | `expiry` | Đóng gói tập hết hạn, kích hoạt gói nối tiếp, đóng băng tài khoản | mỗi giờ, phút 15 | [`memberships.md`](memberships.md) |
+| `inactive` | Cảnh báo rồi chuyển tài khoản sang `INACTIVE` | 00:30 hằng ngày | [`memberships.md`](memberships.md) |
 
 Mỗi lần chạy ghi đúng 1 dòng `batch_runs` (chỉ thêm, không sửa/xoá), kèm audit `BATCH_RUN` (entityType `BATCH`).
 

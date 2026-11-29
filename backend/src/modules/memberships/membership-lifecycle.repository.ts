@@ -37,6 +37,18 @@ export interface LifecycleMemberRow {
   statusSince: Date | null;
 }
 
+/** A learner without a running or queued package, with the dates the inactivity period can count from. */
+export interface QuietMemberRow {
+  id: string;
+  fullName: string;
+  joinedAt: Date;
+  lastActivityAt: Date | null;
+  /** When staff re-opened the account (null unless it is ACTIVE because of that). */
+  reopenedAt: Date | null;
+  /** Local date the last package that ran came to an end. */
+  lastPackageEnd: string | null;
+}
+
 const AWAITING_COACH = `EXISTS (SELECT 1 FROM attendances a
                                  WHERE a.membership_id = ms.id AND a.attendance_status = 'AWAITING_COACH')`;
 
@@ -116,6 +128,35 @@ export class MembershipLifecycleRepository {
         ORDER BY ended_at DESC, ms.id
         LIMIT 1`,
       [memberId, today],
+    );
+  }
+
+  /**
+   * Learners who may turn inactive: no running or queued package, no staff role, no sign of life
+   * since `quietSince`. Dates are evaluated in `timeZone`.
+   */
+  quietMembers(quietSince: Date, timeZone: string): Promise<QuietMemberRow[]> {
+    return sql.many<QuietMemberRow>(
+      `SELECT m.user_id AS id, u.full_name, m.joined_at, m.last_activity_at,
+              CASE WHEN m.status = 'ACTIVE' AND m.status_changed_via IN ('MANUAL', 'RENEWAL')
+                   THEN m.status_since END AS reopened_at,
+              (SELECT to_char(max(CASE ms.status
+                        WHEN 'EXPIRED' THEN LEAST(ms.end_date, (ms.expired_at AT TIME ZONE $2)::date)
+                        ELSE (ms.updated_at AT TIME ZONE $2)::date END), 'YYYY-MM-DD')
+                 FROM memberships ms
+                WHERE ms.member_id = m.user_id
+                  AND (ms.status IN ('EXPIRED', 'COMPLETED')
+                       OR (ms.status = 'CANCELLED' AND ms.start_date <= (ms.updated_at AT TIME ZONE $2)::date))
+              ) AS last_package_end
+         FROM members m JOIN users u ON u.id = m.user_id
+        WHERE m.status <> 'INACTIVE' AND m.duplicate_of_member_id IS NULL
+          AND GREATEST(m.joined_at, m.last_activity_at) < $1
+          AND NOT EXISTS (SELECT 1 FROM memberships o
+                           WHERE o.member_id = m.user_id AND o.status IN ('ACTIVE', 'SCHEDULED'))
+          AND NOT EXISTS (SELECT 1 FROM user_roles r
+                           WHERE r.user_id = m.user_id AND r.revoked_at IS NULL AND r.role_code <> 'MEMBER')
+        ORDER BY m.user_id`,
+      [quietSince, timeZone],
     );
   }
 

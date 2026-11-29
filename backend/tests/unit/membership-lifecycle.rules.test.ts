@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { endingOf, periodFrom } from '../../src/modules/memberships/membership.rules';
+import {
+  endingOf,
+  inactivityOf,
+  latestDate,
+  periodFrom,
+} from '../../src/modules/memberships/membership.rules';
 
 describe('package ending (MJOB-01)', () => {
   const open = {
@@ -44,5 +49,32 @@ describe('package ending (MJOB-01)', () => {
       startDate: '2026-11-10',
       endDate: null,
     });
+  });
+});
+
+describe('inactivity period (MJOB-03)', () => {
+  const at = (today: string, anchor = '2025-11-20', warnDays = 30) =>
+    inactivityOf({ anchor, today, months: 12, warnDays });
+
+  it('takes the latest sign of life', () => {
+    expect(latestDate('2025-01-01', null, '2025-03-01', '2025-02-01')).toBe('2025-03-01');
+    expect(latestDate('2025-01-01', null, null)).toBe('2025-01-01');
+  });
+
+  it('waits, warns inside the window and turns inactive on the deadline', () => {
+    expect(at('2026-10-20').step).toBe('WAIT');
+    expect(at('2026-10-21')).toEqual({ step: 'WARN', deadline: '2026-11-20', daysLeft: 30 });
+    expect(at('2026-11-19')).toEqual({ step: 'WARN', deadline: '2026-11-20', daysLeft: 1 });
+    expect(at('2026-11-20').step).toBe('INACTIVATE');
+    expect(at('2027-05-01').step).toBe('INACTIVATE');
+  });
+
+  it('does not warn when the window is zero', () => {
+    expect(at('2026-11-19', '2025-11-20', 0).step).toBe('WAIT');
+  });
+
+  it('uses calendar months across a leap day', () => {
+    expect(at('2025-02-27', '2024-02-29').step).toBe('WARN');
+    expect(at('2025-02-28', '2024-02-29')).toMatchObject({ step: 'INACTIVATE', deadline: '2025-02-28' });
   });
 });

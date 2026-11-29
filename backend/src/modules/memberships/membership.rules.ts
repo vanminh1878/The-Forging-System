@@ -1,4 +1,4 @@
-import { addDays, daysBetween } from '../../common/utils/time';
+import { addDays, addMonthsToDate, daysBetween } from '../../common/utils/time';
 
 export type RenewNotice = 'NO_PACKAGE' | 'ENDED' | 'ENDING_SOON' | 'OK';
 
@@ -74,6 +74,28 @@ export function periodFrom(
 ): { startDate: string; endDate: string | null } {
   const length = planned.endDate === null ? null : daysBetween(planned.startDate, planned.endDate);
   return { startDate: today, endDate: length === null ? null : addDays(today, length) };
+}
+
+/** The latest of the dates (YYYY-MM-DD) that show a member was still around. */
+export function latestDate(first: string, ...others: (string | null)[]): string {
+  return others.reduce<string>((latest, d) => (d !== null && d > latest ? d : latest), first);
+}
+
+export type InactivityStep = 'INACTIVATE' | 'WARN' | 'WAIT';
+
+/**
+ * What to do `months` calendar months after `anchor`: the account turns inactive on the deadline
+ * and is warned during the `warnDays` days before it (0 = no warning).
+ */
+export function inactivityOf(input: { anchor: string; today: string; months: number; warnDays: number }): {
+  step: InactivityStep;
+  deadline: string;
+  daysLeft: number;
+} {
+  const deadline = addMonthsToDate(input.anchor, input.months);
+  const daysLeft = daysBetween(input.today, deadline);
+  const step = daysLeft <= 0 ? 'INACTIVATE' : daysLeft <= input.warnDays ? 'WARN' : 'WAIT';
+  return { step, deadline, daysLeft };
 }
 
 /** `2026-10-24` -> `24/10/2026` */

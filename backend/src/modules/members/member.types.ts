@@ -1,4 +1,8 @@
 export type MemberStatus = 'ACTIVE' | 'FROZEN' | 'INACTIVE';
+
+/** What an INACTIVE learner is told, in the notification and when the API refuses them. */
+export const INACTIVE_ACCOUNT_MESSAGE =
+  'Tài khoản không hoạt động. Toàn bộ DP, hạng và HVP Marks vẫn được lưu - liên hệ lễ tân để kích hoạt lại gói tập.';
 export type StatusChannel = 'MANUAL' | 'BATCH' | 'RENEWAL';
 
 export interface MemberProfile {
