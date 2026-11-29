@@ -43,6 +43,8 @@ class ResultsView extends ConsumerWidget {
         final year =
             closed.any((s) => s.year == picked) ? picked! : closed.first.year;
         return Column(
+          // The season chips start at the left, like every filter row.
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             if (closed.length > 1)
               SingleChildScrollView(

@@ -30,7 +30,7 @@ class PlaceBadge extends StatelessWidget {
           color: medal?.fade(0.18),
           shape: ChamferBorder(
             cut: 8,
-            side: BorderSide(color: medal?.fade(0.8) ?? c.border),
+            side: BorderSide(color: medal?.fade(0.8) ?? c.borderStrong),
           ),
         ),
         child: FittedBox(
