@@ -26,6 +26,7 @@ Tài liệu theo từng tính năng để FE dựng màn hình mà không cần 
 
 ## Mục lục
 
+- [`attendance.md`](attendance.md): điểm danh và xác nhận buổi (Coach chấm học viên)
 - [`batch.md`](batch.md): batch job / scheduler (danh sách, chạy tay, lịch sử)
 - [`branches.md`](branches.md): chi nhánh (danh sách, chi tiết, quản trị, QR check-in)
 - [`checkin.md`](checkin.md): check-in (mã xoay vòng, buổi hôm nay, học viên tự check-in, lễ tân check-in hộ, bộ mã lỗi)

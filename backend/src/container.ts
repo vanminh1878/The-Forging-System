@@ -79,6 +79,9 @@ import { LeaderboardService } from './modules/leaderboard/leaderboard.service';
 import { StreakRepository } from './modules/streak/streak.repository';
 import { streakRoutes } from './modules/streak/streak.routes';
 import { StreakService } from './modules/streak/streak.service';
+import { AttendanceRepository } from './modules/attendance/attendance.repository';
+import { attendanceRoutes } from './modules/attendance/attendance.routes';
+import { AttendanceService } from './modules/attendance/attendance.service';
 // [imports:feature-modules] (one line per module, keep alphabetical)
 
 /** Everything the HTTP layer and the scheduled jobs need, wired once at startup. */
@@ -109,6 +112,7 @@ export interface Container {
     adminArmory: AdminArmoryService;
     inventory: InventoryService;
     streak: StreakService;
+    attendance: AttendanceService;
     // [services:feature-modules] (declare as `name: Type;` and assign in the module block below)
   };
   storage: StorageService;
@@ -256,6 +260,8 @@ export function buildContainer(overrides: ContainerOverrides = {}): Container {
   services.checkin = checkin;
   const leaderboard = new LeaderboardService(new LeaderboardRepository());
   services.leaderboard = leaderboard;
+  const attendance = new AttendanceService(new AttendanceRepository(), memberships, notifications, audit);
+  services.attendance = attendance;
   // [modules:feature-modules]
 
   // ---- routers ----
@@ -286,6 +292,7 @@ export function buildContainer(overrides: ContainerOverrides = {}): Container {
     courseRoutes(courses),
     checkinRoutes(checkinCodes, checkinSessions, checkin),
     leaderboardRoutes(leaderboard),
+    attendanceRoutes(attendance),
     // [routers:feature-modules]
   ];
 

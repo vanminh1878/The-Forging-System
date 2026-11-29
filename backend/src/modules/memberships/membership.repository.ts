@@ -333,6 +333,22 @@ export class MembershipRepository {
     );
   }
 
+  /** Takes one used session back; a package completed by it becomes ACTIVE again if it still can be. */
+  async removeUsedSession(id: string, today: string, now: Date): Promise<void> {
+    await sql.exec(
+      `UPDATE memberships m
+          SET used_sessions = m.used_sessions - 1,
+              status = CASE
+                WHEN m.status = 'COMPLETED' AND (m.end_date IS NULL OR m.end_date >= $2::date)
+                 AND NOT EXISTS (SELECT 1 FROM memberships o
+                                  WHERE o.member_id = m.member_id AND o.status = 'ACTIVE' AND o.id <> m.id)
+                THEN 'ACTIVE' ELSE m.status END,
+              updated_at = $3
+        WHERE m.id = $1 AND m.used_sessions > 0`,
+      [id, today, now],
+    );
+  }
+
   async addUsedSession(id: string, complete: boolean, now: Date): Promise<void> {
     await sql.exec(
       `UPDATE memberships SET used_sessions = used_sessions + 1, status = CASE WHEN $2 THEN 'COMPLETED' ELSE status END,
