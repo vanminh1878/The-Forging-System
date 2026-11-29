@@ -139,14 +139,7 @@ export class LeaderboardRepository {
       `INSERT INTO leaderboard_season_winners (tenant_id, season_id, member_id, rank_position, dp_total, prize)
        VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT (season_id, member_id) DO NOTHING`,
-      [
-        db.currentTenantId(),
-        winner.seasonId,
-        winner.memberId,
-        winner.position,
-        winner.dpTotal,
-        winner.prize,
-      ],
+      [db.currentTenantId(), winner.seasonId, winner.memberId, winner.position, winner.dpTotal, winner.prize],
     );
   }
 
