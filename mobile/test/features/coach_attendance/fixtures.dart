@@ -1,5 +1,6 @@
 import 'package:hvp_forging/features/coach_attendance/domain/coach_attendance_repository.dart';
 import 'package:hvp_forging/features/coach_attendance/domain/coach_session.dart';
+import 'package:hvp_forging/features/coach_attendance/domain/roster_member.dart';
 import 'package:hvp_forging/features/schedule/domain/schedule_models.dart';
 
 /// Wednesday 04/03/2026.
@@ -33,7 +34,40 @@ CoachSession sampleSession(
       reviewed: reviewed,
     );
 
+RosterMember sampleMember(
+  String id, {
+  String? name,
+  SessionStatus status = SessionStatus.awaitingCoach,
+  bool checkedIn = true,
+  int? percent,
+  int dp = 0,
+  String? note,
+  bool otherBranch = false,
+}) =>
+    RosterMember(
+      memberId: id,
+      memberCode: 'HVP-$id',
+      fullName: name ?? 'Học viên $id',
+      rankName: 'THE UNKNOWN',
+      otherBranch: otherBranch,
+      status: status,
+      // 18:02 in Vietnam.
+      checkinAt: checkedIn ? DateTime.parse('2026-03-04T11:02:00Z') : null,
+      completionPercent: percent,
+      dpAwarded: dp,
+      coachNote: note,
+    );
+
 class FakeCoachAttendanceRepository implements CoachAttendanceRepository {
+  Future<List<RosterMember>> Function(String sessionId)? onRoster;
+  int rosterCalls = 0;
+
+  @override
+  Future<List<RosterMember>> roster(String sessionId) async {
+    rosterCalls++;
+    return onRoster == null ? <RosterMember>[] : onRoster!(sessionId);
+  }
+
   Future<List<CoachSession>> Function(DateTime day)? onDay;
   Future<List<CoachSession>> Function(DateTime day)? onWeek;
   final List<DateTime> days = <DateTime>[];

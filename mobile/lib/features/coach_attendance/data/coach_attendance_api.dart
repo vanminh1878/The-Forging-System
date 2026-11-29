@@ -9,4 +9,7 @@ class CoachAttendanceApi {
   Future<ApiEnvelope> sessions({required String view, required String date}) =>
       _api.get('/coach/sessions',
           query: <String, dynamic>{'view': view, 'date': date});
+
+  Future<ApiEnvelope> roster(String sessionId) =>
+      _api.get('/coach/sessions/$sessionId/roster');
 }

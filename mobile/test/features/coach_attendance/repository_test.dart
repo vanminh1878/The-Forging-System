@@ -5,6 +5,8 @@ import 'package:hvp_forging/core/network/api_client.dart';
 import 'package:hvp_forging/features/coach_attendance/data/coach_attendance_api.dart';
 import 'package:hvp_forging/features/coach_attendance/data/coach_attendance_repository_impl.dart';
 import 'package:hvp_forging/features/coach_attendance/domain/coach_session.dart';
+import 'package:hvp_forging/features/coach_attendance/domain/roster_member.dart';
+import 'package:hvp_forging/features/schedule/domain/schedule_models.dart';
 
 import '../../helpers/scripted_adapter.dart';
 import 'fixtures.dart';
@@ -60,6 +62,42 @@ void main() {
     expect(await repo.sessionsOfWeek(coachToday), isEmpty);
     expect(adapter.requests.single.queryParameters,
         <String, dynamic>{'view': 'week', 'date': '2026-03-04'});
+  });
+
+  test('roster reads one session and maps the learners', () async {
+    final (repo, adapter) = _repo((_) => okEnvelope(<Object>[
+          <String, dynamic>{
+            'memberId': 'm1',
+            'memberCode': 'HVP0001',
+            'fullName': 'An',
+            'avatarUrl': null,
+            'rank': <String, dynamic>{'order': 2, 'name': 'THE INITIATED'},
+            'otherBranch': true,
+            'status': 'CONFIRMED_FAIL',
+            'checkinAt': '2026-03-04T11:02:00.000Z',
+            'completionPercent': 40,
+            'dpAwarded': 0,
+            'coachNote': 'Cần cố gắng',
+          },
+          <String, dynamic>{
+            'memberId': 'm2',
+            'status': 'UPCOMING',
+            'rank': null,
+            'completionPercent': null,
+          },
+        ]));
+    final result = await repo.roster('s1');
+    expect(adapter.requests.single.path, '/coach/sessions/s1/roster');
+    final first = result.first;
+    expect(first.rankName, 'THE INITIATED');
+    expect(first.status, SessionStatus.confirmedFail);
+    expect((first.completionPercent, first.coachNote), (40, 'Cần cố gắng'));
+    expect(first.isReviewed, isTrue);
+    expect(first.canReview, isTrue);
+    expect(result.last.hasCheckedIn, isFalse);
+    expect(result.last.completionPercent, isNull);
+    expect(RosterFilter.pending.apply(result), <RosterMember>[result.last]);
+    expect(RosterFilter.reviewed.apply(result), <RosterMember>[first]);
   });
 
   test('a refusal becomes an ApiException', () async {

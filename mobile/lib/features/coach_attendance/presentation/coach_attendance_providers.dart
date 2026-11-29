@@ -9,6 +9,7 @@ import '../data/coach_attendance_api.dart';
 import '../data/coach_attendance_repository_impl.dart';
 import '../domain/coach_attendance_repository.dart';
 import '../domain/coach_session.dart';
+import '../domain/roster_member.dart';
 
 /// Tests override this with a fake repository.
 final coachAttendanceRepositoryProvider = Provider<CoachAttendanceRepository>(
@@ -41,6 +42,17 @@ final coachWeekSessionsProvider = FutureProvider.autoDispose
   ref.watch(currentUserIdProvider);
   return ref.watch(coachAttendanceRepositoryProvider).sessionsOfWeek(monday);
 });
+
+/// Everyone on one session; the screen filters it locally.
+final coachRosterProvider = FutureProvider.autoDispose
+    .family<List<RosterMember>, String>((ref, sessionId) {
+  ref.watch(currentUserIdProvider);
+  return ref.watch(coachAttendanceRepositoryProvider).roster(sessionId);
+});
+
+/// The filter of the session screen; each session starts on "all".
+final rosterFilterProvider = StateProvider.autoDispose
+    .family<RosterFilter, String>((ref, sessionId) => RosterFilter.all);
 
 /// My sessions of one local day (date-only value).
 final coachDaySessionsProvider =

@@ -2,6 +2,7 @@ import '../../../core/utils/json_utils.dart';
 import '../../schedule/domain/schedule_dates.dart';
 import '../domain/coach_attendance_repository.dart';
 import '../domain/coach_session.dart';
+import '../domain/roster_member.dart';
 import 'coach_attendance_api.dart';
 import 'coach_attendance_dto.dart';
 
@@ -17,6 +18,13 @@ class CoachAttendanceRepositoryImpl implements CoachAttendanceRepository {
   @override
   Future<List<CoachSession>> sessionsOfWeek(DateTime day) async =>
       _sessions(view: 'week', day: day);
+
+  @override
+  Future<List<RosterMember>> roster(String sessionId) async =>
+      (await _api.roster(sessionId))
+          .dataList
+          .map((x) => rosterMemberFromJson(asMap(x)))
+          .toList(growable: false);
 
   Future<List<CoachSession>> _sessions(
       {required String view, required DateTime day}) async {

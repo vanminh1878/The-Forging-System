@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../app/route_paths.dart';
 
 import '../../../../core/design/hvp_icons.dart';
 import '../../../../core/design/hvp_layout.dart';
@@ -42,7 +45,11 @@ class CoachTodayView extends ConsumerWidget {
               DaySummaryCard(day: today, summary: CoachDaySummary.of(sessions)),
               for (final session in sessions) ...<Widget>[
                 const SizedBox(height: 12),
-                CoachSessionCard(session: session),
+                CoachSessionCard(
+                  session: session,
+                  onTap: () => context.push(
+                      CoachPaths.session(session.sessionId, session.date)),
+                ),
               ],
             ],
           ],

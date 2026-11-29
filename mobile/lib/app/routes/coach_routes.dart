@@ -6,6 +6,7 @@ import '../../core/widgets/coming_soon_page.dart';
 import '../../features/auth/domain/auth_user.dart';
 import '../../features/class_admin/presentation/screens/class_detail_screen.dart';
 import '../../features/class_admin/presentation/screens/coach_classes_screen.dart';
+import '../../features/coach_attendance/presentation/screens/coach_session_screen.dart';
 import '../../features/coach_attendance/presentation/screens/coach_today_tab.dart';
 import '../../features/coach_challenges/presentation/challenge_review_tab.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
@@ -68,6 +69,13 @@ List<RouteBase> coachRoutes() => <RouteBase>[
             ),
           ),
         ],
+      ),
+      GoRoute(
+        path: CoachPaths.sessionPattern,
+        builder: (context, state) => CoachSessionScreen(
+          sessionId: state.pathParameters['id']!,
+          date: state.uri.queryParameters['date'],
+        ),
       ),
       GoRoute(
         path: CoachPaths.classDetailPattern,
