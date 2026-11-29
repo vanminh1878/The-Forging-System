@@ -8,6 +8,7 @@ Danh sách buổi và học viên của Coach xem [`schedule.md`](schedule.md) (
 |---|---|---|
 | Chấm một học viên của buổi (ATT-03, ATT-04) | `PUT /coach/sessions/:sessionId/attendances/:memberId` | Coach của buổi |
 | Chấm nhiều học viên một lần (ATT-05) | `POST /coach/sessions/:sessionId/attendances/bulk` | Coach của buổi |
+| Lịch sử xác nhận (ATT-07) | `GET /coach/attendance-history` | Coach |
 
 ## Chấm một học viên
 
@@ -159,3 +160,31 @@ Thử thách đang mở, hoàn thành bằng điểm danh (`completionMethod: AT
 - Mỗi buổi cộng 1 bài (tự tạo ghi danh ở buổi đầu; ghi danh đã bỏ thì tạo mới).
 - Đủ số bài của khoá: ghi danh chuyển `COMPLETED`, hệ thống xét lại hạng ngay (điều kiện khoá học của hạng). Chưa có điểm thưởng hay thông báo hoàn thành khoá.
 - Audit `COURSE_PROGRESS_UPDATED` / `COURSE_COMPLETED`. Học viên xem tiến độ ở `GET /courses`.
+
+## Lịch sử xác nhận của Coach (ATT-07)
+
+`GET /coach/attendance-history`: các lượt **chính Coach đang đăng nhập** đã chấm, mới nhất trước. Quyền: Coach.
+
+| Query | Mặc định | Ghi chú |
+|---|---|---|
+| `from`, `to` | không lọc | Ngày địa phương `YYYY-MM-DD` của **lúc xác nhận**, tính cả hai đầu; `to` ≥ `from` |
+| `status` | không lọc | `CONFIRMED_PASS`, `CONFIRMED_FAIL`, `ABSENT` |
+| `page`, `limit` | 1, 20 | `limit` tối đa 100 |
+
+```json
+{ "data": [ {
+  "attendanceId": "…",
+  "session": { "id": "…", "title": "Boxing tối", "sessionType": "GROUP", "isExam": false,
+               "startsAt": "…", "branch": { "id": "…", "name": "…" } },
+  "member": { "id": "…", "memberCode": "HVP0001", "fullName": "Nguyễn Văn An", "avatarUrl": null },
+  "status": "CONFIRMED_PASS", "completionPercent": 80,
+  "dpAwarded": 60, "marksAwarded": 10, "attitudeGranted": true, "attitudeReason": "Chủ động",
+  "coachNote": "Thủ tốt", "confirmedAt": "2026-11-02T12:05:00.000Z"
+} ],
+  "meta": { "page": 1, "limit": 20, "total": 1, "totalPages": 1,
+            "totals": { "passed": 1, "dp": 60, "marks": 10, "attitude": 1 } } }
+```
+
+- Mỗi học viên của một buổi là một dòng, theo trạng thái **hiện tại** (chấm lại thì dòng được cập nhật, không thêm dòng).
+- `meta.totals` tính trên **toàn bộ** kết quả lọc, không chỉ trang đang xem.
+- Lỗi: 400 `VALIDATION_ERROR`, 401, 403.

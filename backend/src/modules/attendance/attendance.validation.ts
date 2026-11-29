@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { paginationQuery } from '../../common/http/pagination';
 
 const PRESENT_MESSAGE = 'Vui lòng chọn có mặt hoặc vắng.';
 const PERCENT_MESSAGE = 'Vui lòng nhập % hoàn thành từ 0 đến 100.';
@@ -55,3 +56,27 @@ export const bulkReviewBody = z
   .superRefine(checkReview);
 
 export type BulkReviewInput = z.infer<typeof bulkReviewBody>;
+
+const DATE_MESSAGE = 'Ngày không hợp lệ (YYYY-MM-DD).';
+const calendarDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, DATE_MESSAGE)
+  .refine((v) => {
+    const d = new Date(`${v}T00:00:00Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(v);
+  }, DATE_MESSAGE);
+
+/** A page of records within a range of local dates (both ends included). */
+const periodQuery = <T extends [string, ...string[]]>(statuses: T) =>
+  paginationQuery
+    .extend({
+      from: calendarDate.optional(),
+      to: calendarDate.optional(),
+      status: z.enum(statuses).optional(),
+    })
+    .refine((q) => !q.from || !q.to || q.from <= q.to, {
+      path: ['to'],
+      message: 'Ngày kết thúc phải từ ngày bắt đầu trở đi.',
+    });
+
+export const historyQuery = periodQuery(['CONFIRMED_PASS', 'CONFIRMED_FAIL', 'ABSENT']);

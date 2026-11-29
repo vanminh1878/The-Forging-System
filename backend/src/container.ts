@@ -79,6 +79,8 @@ import { LeaderboardService } from './modules/leaderboard/leaderboard.service';
 import { StreakRepository } from './modules/streak/streak.repository';
 import { streakRoutes } from './modules/streak/streak.routes';
 import { StreakService } from './modules/streak/streak.service';
+import { AttendanceQueryRepository } from './modules/attendance/attendance-query.repository';
+import { AttendanceQueryService } from './modules/attendance/attendance-query.service';
 import { AttendanceRepository } from './modules/attendance/attendance.repository';
 import { attendanceRoutes } from './modules/attendance/attendance.routes';
 import { AttendanceService } from './modules/attendance/attendance.service';
@@ -310,7 +312,7 @@ export function buildContainer(overrides: ContainerOverrides = {}): Container {
     courseRoutes(courses),
     checkinRoutes(checkinCodes, checkinSessions, checkin),
     leaderboardRoutes(leaderboard),
-    attendanceRoutes(attendance),
+    attendanceRoutes(attendance, new AttendanceQueryService(new AttendanceQueryRepository())),
     // [routers:feature-modules]
   ];
 
