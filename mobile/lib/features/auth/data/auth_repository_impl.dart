@@ -65,6 +65,10 @@ class AuthRepositoryImpl implements AuthRepository {
       final res = await _api.get('/auth/me');
       return AuthUser.fromJson(res.dataMap);
     } on ApiException catch (e) {
+      if (e.code == ApiErrorCodes.accountInactive) {
+        await _tokens.clear();
+        rethrow;
+      }
       if (e.statusCode == 401 || e.statusCode == 403) {
         await _tokens.clear();
         return null;

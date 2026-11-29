@@ -172,7 +172,8 @@ describe("today's sessions a member can check into (CHK-02)", () => {
     expect(res.body.data.sessions[0].checkin).toMatchObject({ state: 'BLOCKED', canCheckin: false, reason: 'ACCOUNT_RESTRICTED' });
     await setStatus('INACTIVE');
     res = await mine();
-    expect(res.body.data.eligibility.code).toBe('ACCOUNT_INACTIVE');
+    // AUTH-10: an inactive learner no longer reaches the screen at all.
+    expect([res.status, res.body.error.code]).toEqual([403, 'ACCOUNT_INACTIVE']);
   });
 
   it('blocks a member whose package is over', async () => {

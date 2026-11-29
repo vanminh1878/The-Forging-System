@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/auth/presentation/providers/auth_controller.dart';
+import '../features/auth/presentation/screens/account_inactive_screen.dart';
 import '../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../features/auth/presentation/screens/change_password_screen.dart';
 import '../features/auth/presentation/screens/login_screen.dart';
@@ -44,6 +45,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: AppPaths.changePassword,
           builder: (context, state) => const ChangePasswordScreen()),
+      GoRoute(
+          path: AppPaths.accountInactive,
+          builder: (context, state) => const AccountInactiveScreen()),
       ...studentRoutes(),
       ...coachRoutes(),
       ...receptionRoutes(),

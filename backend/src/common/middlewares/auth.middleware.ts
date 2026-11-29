@@ -4,6 +4,7 @@ import { verifyAccessToken } from '../utils/jwt';
 import type { RoleCode } from '../../shared/roles';
 import { db } from '../../db/database';
 import { AuthRepository } from '../../modules/auth/auth.repository';
+import { accountInactiveError } from '../../modules/auth/inactive-account';
 
 /** Verifies the Bearer access token and attaches the principal to req.ctx. */
 export function requireAuth(req: Request, _res: Response, next: NextFunction): void {
@@ -23,6 +24,10 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
       const user = await repo.findUserById(claims.sub);
       if (!user || user.accountStatus !== 'ACTIVE') throw forbidden('Tài khoản không hoạt động.', 'ACCOUNT_DISABLED');
       if (user.authVersion !== (claims.ver ?? 0)) throw unauthorized('Phiên đăng nhập đã hết hạn.', 'TOKEN_INVALID');
+      // A learner who turned INACTIVE loses access at once (not when the token expires), but may sign out.
+      if (!isSignOut(req) && (await repo.memberStatusOf(user.id)) === 'INACTIVE') {
+        throw await accountInactiveError(repo, user.id);
+      }
       const allowedDuringPasswordChange = ['/me', '/logout', '/password/change'];
       if (user.mustChangePassword && !(req.baseUrl.endsWith('/auth') && allowedDuringPasswordChange.includes(req.path))) {
         throw forbidden('Bạn phải đổi mật khẩu tạm trước khi tiếp tục.', 'PASSWORD_CHANGE_REQUIRED');
@@ -32,6 +37,12 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
   } catch {
     next(unauthorized('Invalid or expired token', 'TOKEN_INVALID'));
   }
+}
+
+/** `POST /auth/logout` and `DELETE /auth/devices` (stop push on this device). */
+function isSignOut(req: Request): boolean {
+  if (!req.baseUrl.endsWith('/auth')) return false;
+  return (req.method === 'POST' && req.path === '/logout') || (req.method === 'DELETE' && req.path === '/devices');
 }
 
 /** Allows the request only when the user holds at least one of the roles. */

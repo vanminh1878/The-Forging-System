@@ -43,6 +43,16 @@ export interface PhoneOtpRow {
   usedAt: Date | null;
 }
 
+export interface InactiveAccountView {
+  fullName: string;
+  memberCode: string;
+  dpBalance: number;
+  marksBalance: number;
+  rankName: string | null;
+  /** Active branches, the learner's home branch first. */
+  branches: { name: string; address: string | null; openingHours: string | null; isHome: boolean }[];
+}
+
 export class AuthRepository {
   findUserByEmail(email: string): Promise<UserAuthRow | null> {
     return sql.one<UserAuthRow>(`SELECT * FROM users WHERE email = $1`, [email]);
@@ -62,6 +72,28 @@ export class AuthRepository {
       [userId],
     );
     return rows.map((r) => r.roleCode);
+  }
+
+  /** What the "account inactive" screen shows: the learner's record and where to find the front desk. */
+  async inactiveAccountOf(userId: string): Promise<InactiveAccountView | null> {
+    const member = await sql.one<Omit<InactiveAccountView, 'branches'> & { homeBranchId: string | null }>(
+      `SELECT u.full_name, m.member_code, m.dp_balance, m.marks_balance, r.name_en AS rank_name, m.home_branch_id
+         FROM members m
+         JOIN users u ON u.id = m.user_id
+         LEFT JOIN ranks r ON r.id = m.current_rank_id
+        WHERE m.user_id = $1`,
+      [userId],
+    );
+    if (!member) return null;
+    const { homeBranchId, ...account } = member;
+    const branches = await sql.many<InactiveAccountView['branches'][number]>(
+      `SELECT name, address, opening_hours, COALESCE(id = $1::uuid, false) AS is_home
+         FROM branches
+        WHERE is_active
+        ORDER BY is_home DESC, name`,
+      [homeBranchId],
+    );
+    return { ...account, branches };
   }
 
   async memberStatusOf(userId: string): Promise<string | null> {

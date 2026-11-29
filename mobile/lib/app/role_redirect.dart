@@ -6,6 +6,7 @@ import 'route_paths.dart';
 ///
 /// * session unknown          -> splash
 /// * signed out               -> login (register / forgot password stay reachable)
+/// * account INACTIVE         -> the "account inactive" screen
 /// * signed in on a public page, `/` or a role root -> the role's home
 /// * signed in on another role's area -> the role's home
 ///
@@ -15,6 +16,11 @@ String? redirectFor(AuthState auth, String location) {
     case AuthStatus.unknown:
       return location == AppPaths.splash ? null : AppPaths.splash;
     case AuthStatus.signedOut:
+      if (auth.inactive != null) {
+        return location == AppPaths.accountInactive
+            ? null
+            : AppPaths.accountInactive;
+      }
       if (AppPaths.public.contains(location)) return null;
       return AppPaths.login;
     case AuthStatus.signedIn:

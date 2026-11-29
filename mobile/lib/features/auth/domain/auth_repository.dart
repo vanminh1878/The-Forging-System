@@ -42,7 +42,8 @@ abstract class AuthRepository {
   Future<OtpTicket> requestRegisterOtp(String phone);
 
   /// Restores the stored session on cold start. Returns null when there is no
-  /// valid session. Throws `ApiException` for network failures (session kept).
+  /// valid session. Throws `ApiException` for network failures (session kept)
+  /// and for an INACTIVE account (`ACCOUNT_INACTIVE`, session dropped).
   Future<AuthUser?> restoreSession();
 
   /// Revokes the refresh token (best effort) and clears local credentials.

@@ -9,6 +9,9 @@ abstract final class AppPaths {
   static const String forgotPassword = '/forgot-password';
   static const String changePassword = '/change-password';
 
+  /// Only reachable while signed out because the account is INACTIVE.
+  static const String accountInactive = '/account-inactive';
+
   /// Screens reachable without a session.
   static const List<String> public = <String>[login, register, forgotPassword];
 

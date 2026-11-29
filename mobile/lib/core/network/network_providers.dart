@@ -13,6 +13,8 @@ final dioProvider = Provider<Dio>((ref) {
     config: ref.watch(appConfigProvider),
     tokens: ref.watch(tokenStoreProvider),
     onSessionExpired: () => ref.read(sessionExpiredProvider.notifier).expire(),
+    onAccountInactive: (refusal) =>
+        ref.read(accountInactiveProvider.notifier).report(refusal),
   );
   ref.onDispose(() => dio.close(force: true));
   return dio;

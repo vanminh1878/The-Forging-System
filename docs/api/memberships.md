@@ -371,7 +371,7 @@ Chốt ngày 29/11/2026: đóng băng **không** khoá Marks (khác đặc tả 
 |---|---|---|
 | `ACTIVE` | Giữ | Được |
 | `FROZEN` | Giữ, đóng băng không ghi dòng sổ cái nào | Được (`canRedeem = true`) |
-| `INACTIVE` | Giữ | Không (`MEMBER_INACTIVE`) |
+| `INACTIVE` | Giữ | Không (`MEMBER_INACTIVE`; học viên tự gọi API thì bị chặn sớm hơn bằng `ACCOUNT_INACTIVE`, xem [`../API_FOUNDATION.md`](../API_FOUNDATION.md)) |
 
 Kích hoạt lại gói đưa tài khoản về `ACTIVE`, số dư và đơn đang chờ nhận giữ nguyên.
 

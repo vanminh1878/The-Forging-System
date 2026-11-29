@@ -14,6 +14,7 @@ import type { MemberService } from '../members/member.service';
 import type { SettingsService } from '../settings/settings.service';
 import type { AuthRepository } from './auth.repository';
 import type { UserAuthRow } from './auth.repository';
+import { accountInactiveError } from './inactive-account';
 import type { OtpPurpose, OtpSender } from './otp.sender';
 
 export interface AuthUserView {
@@ -56,8 +57,6 @@ export const maskPhone = (phone: string) => `${phone.slice(0, 3)}****${phone.sli
 
 const MSG = {
   loginFailed: 'Đăng nhập thất bại. Sai email/số điện thoại hoặc mật khẩu.',
-  inactive:
-    'Tài khoản không hoạt động. Toàn bộ DP, hạng và HVP Marks vẫn được lưu - liên hệ lễ tân để kích hoạt lại gói tập.',
   pinInvalid: 'Mã PIN không đúng hoặc đã hết hạn. Vui lòng yêu cầu mã mới.',
   otpInvalid: 'Mã xác thực không đúng hoặc đã hết hạn. Vui lòng yêu cầu mã mới.',
   phoneNotRegistered: 'Số điện thoại chưa được đăng ký. Vui lòng kiểm tra lại.',
@@ -128,7 +127,7 @@ export class AuthService {
     if (user.accountStatus !== 'ACTIVE') throw forbidden('Tài khoản đã bị khóa. Vui lòng liên hệ lễ tân.', 'ACCOUNT_DISABLED');
     // INACTIVE members cannot sign in; FROZEN members can (view-only mode).
     if ((await this.repo.memberStatusOf(user.id)) === 'INACTIVE') {
-      throw forbidden(MSG.inactive, 'ACCOUNT_INACTIVE');
+      throw await accountInactiveError(this.repo, user.id);
     }
     await this.repo.touchLogin(user.id);
     return this.issueTokens(user.id, meta, 'LOGIN');
@@ -140,8 +139,12 @@ export class AuthService {
       throw unauthorized('Phiên đăng nhập đã hết hạn.', 'REFRESH_INVALID');
     }
     const user = await this.repo.findUserById(row.userId);
-    if (!user || user.accountStatus !== 'ACTIVE' || (await this.repo.memberStatusOf(user.id)) === 'INACTIVE') {
+    if (!user || user.accountStatus !== 'ACTIVE') {
       throw unauthorized('Phiên đăng nhập đã hết hạn.', 'REFRESH_INVALID');
+    }
+    // Told apart from an expired session, so the app can explain what happened.
+    if ((await this.repo.memberStatusOf(user.id)) === 'INACTIVE') {
+      throw await accountInactiveError(this.repo, user.id);
     }
     await this.repo.revokeRefreshToken(row.id); // rotation: a refresh token is single use
     return this.issueTokens(user.id, meta, 'TOKEN_REFRESH');

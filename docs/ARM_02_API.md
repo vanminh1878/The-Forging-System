@@ -93,7 +93,7 @@ Nhánh này dựa trực tiếp trên ARM-04. ARM-02 gọi `MarksWalletPort.asse
 | 400 | INVALID_PICKUP_BRANCH | Chi nhánh không tồn tại/cùng tenant không có/đã ngừng hoạt động |
 | 401 | UNAUTHORIZED / TOKEN_INVALID | Thiếu/sai token |
 | 403 | FORBIDDEN | Không phải MEMBER |
-| 403 | ACCOUNT_DISABLED / MEMBER_INACTIVE | User bị khóa/vô hiệu hóa, hoặc member inactive tạo đơn mới |
+| 403 | ACCOUNT_DISABLED / ACCOUNT_INACTIVE / MEMBER_INACTIVE | User bị khóa/vô hiệu hóa, hoặc member inactive tạo đơn mới |
 | 403 | RANK_REQUIRED | Chưa đủ rank để đổi |
 | 404 | NOT_FOUND | Member/reward không tồn tại trong tenant |
 | 409 | IDEMPOTENCY_CONFLICT | Dùng lại key cho payload khác |
