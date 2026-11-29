@@ -34,6 +34,18 @@ final workLogQueryProvider =
     NotifierProvider<WorkLogQueryNotifier, WorkLogQuery>(
         WorkLogQueryNotifier.new);
 
+/// The record of one session, found among the learner's sessions of that day;
+/// null when there is none.
+final workLogEntryProvider = FutureProvider.autoDispose
+    .family<WorkLogEntry?, ({String sessionId, DateTime day})>(
+        (ref, key) async {
+  ref.watch(currentUserIdProvider);
+  final page = await ref
+      .watch(workLogRepositoryProvider)
+      .fetch(WorkLogQuery(from: key.day, to: key.day));
+  return page.items.where((e) => e.sessionId == key.sessionId).firstOrNull;
+});
+
 final workLogProvider =
     FutureProvider.autoDispose.family<WorkLogPage, WorkLogQuery>((ref, query) {
   ref.watch(currentUserIdProvider);

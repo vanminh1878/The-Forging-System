@@ -10,8 +10,10 @@ import 'package:hvp_forging/features/schedule/domain/schedule_models.dart';
 import 'package:hvp_forging/features/schedule/presentation/providers/schedule_providers.dart';
 import 'package:hvp_forging/features/schedule/presentation/screens/schedule_tab.dart';
 import 'package:hvp_forging/features/schedule/presentation/screens/session_detail_screen.dart';
+import 'package:hvp_forging/features/work_log/presentation/work_log_providers.dart';
 
 import '../../helpers/test_harness.dart';
+import '../work_log/fixtures.dart';
 import 'fixtures.dart';
 
 Future<void> _pumpDetail(
@@ -21,6 +23,7 @@ Future<void> _pumpDetail(
     const SessionDetailScreen(sessionId: 's1'),
     overrides: <Override>[
       scheduleRepositoryProvider.overrideWithValue(repo),
+      workLogRepositoryProvider.overrideWithValue(FakeWorkLogRepository()),
       currentUserIdProvider.overrideWithValue('u1'),
     ],
   );

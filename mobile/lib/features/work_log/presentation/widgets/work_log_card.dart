@@ -9,6 +9,7 @@ import '../../../../core/widgets/status_chip.dart';
 import '../../../schedule/domain/schedule_dates.dart';
 import '../../../schedule/presentation/widgets/session_status_style.dart';
 import '../../domain/work_log.dart';
+import 'session_outcome.dart';
 
 /// One trained (or missed) session of the work log.
 class WorkLogCard extends StatelessWidget {
@@ -54,6 +55,7 @@ class WorkLogCard extends StatelessWidget {
             IconLabel(icon: HvpIcons.lesson, label: lesson, maxLines: 2),
           ],
           const SizedBox(height: 8),
+          // Completion status, then what the coach recorded.
           Wrap(
             spacing: 8,
             runSpacing: 6,
@@ -70,6 +72,7 @@ class WorkLogCard extends StatelessWidget {
                     icon: HvpIcons.coins, iconColor: c.emerald, label: points),
             ],
           ),
+          SessionOutcome(entry: entry, noteLines: 3),
         ],
       ),
     );

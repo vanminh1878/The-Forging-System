@@ -92,6 +92,17 @@ class WorkLogEntry {
   String get displayTitle => title ?? sessionType.label;
 }
 
+/// The completion status in one sentence.
+String resultSummary(WorkLogEntry entry) => switch (entry.status) {
+      SessionStatus.confirmedPass => entry.dpAwarded > 0
+          ? 'Bạn đã hoàn thành buổi tập.'
+          : 'Bạn đã hoàn thành buổi tập. Buổi này không phát sinh điểm.',
+      SessionStatus.confirmedFail =>
+        'Chưa đạt ngưỡng hoàn thành nên buổi này không được cộng điểm.',
+      SessionStatus.absent => 'Bạn được ghi nhận vắng mặt ở buổi này.',
+      _ => 'Đang chờ Coach xác nhận. Điểm được cộng sau khi Coach xác nhận.',
+    };
+
 /// One page, with the totals of everything the filter matches.
 class WorkLogPage {
   const WorkLogPage({
