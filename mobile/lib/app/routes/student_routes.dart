@@ -17,6 +17,7 @@ import '../../features/courses/presentation/course_detail_screen.dart';
 import '../../features/courses/presentation/courses_screen.dart';
 import '../../features/courses/presentation/lesson_detail_screen.dart';
 import '../../features/fighter_record/presentation/screens/fighter_record_screen.dart';
+import '../../features/leaderboard/presentation/screens/leaderboard_screen.dart';
 import '../../features/membership/presentation/screens/membership_screen.dart';
 import '../../features/membership/presentation/widgets/membership_banner.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
@@ -68,6 +69,13 @@ List<RouteBase> studentRoutes() => <RouteBase>[
                           small: true,
                           onPressed: () =>
                               context.push(StudentPaths.fighterRecord),
+                        ),
+                        HvpButton.gold(
+                          label: 'Bảng xếp hạng',
+                          icon: HvpIcons.medal,
+                          small: true,
+                          onPressed: () =>
+                              context.push(StudentPaths.leaderboard),
                         ),
                         HvpButton.gold(
                           label: 'Lộ trình khóa học',
@@ -148,6 +156,10 @@ List<RouteBase> studentRoutes() => <RouteBase>[
       GoRoute(
         path: StudentPaths.streak,
         builder: (context, state) => const StreakScreen(),
+      ),
+      GoRoute(
+        path: StudentPaths.leaderboard,
+        builder: (context, state) => const LeaderboardScreen(),
       ),
       GoRoute(
         path: StudentPaths.challenges,
