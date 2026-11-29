@@ -16,6 +16,7 @@ import '../../domain/leaderboard.dart';
 import '../../domain/leaderboard_rules.dart';
 import '../providers/leaderboard_providers.dart';
 import 'member_row.dart';
+import 'my_place_card.dart';
 
 /// The board of the season in progress.
 class BoardView extends ConsumerWidget {
@@ -52,7 +53,11 @@ class BoardView extends ConsumerWidget {
     final chasing = board.items.where((e) => e.position > prizePlaces);
     return <Widget>[
       _SeasonHeader(board: board),
-      const SizedBox(height: 16),
+      const SizedBox(height: 12),
+      if (board.items.isNotEmpty) ...<Widget>[
+        MyPlaceCard(board: board),
+        const SizedBox(height: 16),
+      ],
       if (board.items.isEmpty)
         EmptyState(
           icon: HvpIcons.trophyBold,

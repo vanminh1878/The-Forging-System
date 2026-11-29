@@ -61,6 +61,52 @@ void main() {
     expect(find.text('NGOÀI TOP 10'), findsOneWidget);
   });
 
+  testWidgets('shows my place and that it wins a prize', (tester) async {
+    await _pump(
+      tester,
+      FakeLeaderboardRepository(
+        onBoard: () async => board(
+          me: const MyPlace(position: 2, dpTotal: 4300),
+          totalRanked: 37,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('VỊ TRÍ CỦA TÔI'), findsOneWidget);
+    expect(find.text('#2'), findsOneWidget);
+    expect(find.text('trên 37 học viên'), findsOneWidget);
+    expect(find.text('4.300 DP'), findsOneWidget);
+    expect(find.text('ĐANG TRONG TOP 10'), findsOneWidget);
+    expect(find.textContaining('31/12/2026 để nhận thưởng'), findsOneWidget);
+  });
+
+  testWidgets('shows my place below the loaded rows and the DP still needed',
+      (tester) async {
+    await _pump(
+      tester,
+      FakeLeaderboardRepository(
+        onBoard: () async => board(
+          items: <BoardEntry>[entry(10, 'Người Hạng Mười', 1200)],
+          me: const MyPlace(position: 64, dpTotal: 150),
+          totalRanked: 80,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('#64'), findsOneWidget);
+    expect(find.text('Cần thêm 1.050 DP để vào Top 10.'), findsOneWidget);
+  });
+
+  testWidgets('tells a member without DP what it takes', (tester) async {
+    await _pump(tester, FakeLeaderboardRepository());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bạn chưa có DP trong mùa này'), findsOneWidget);
+    expect(find.text('Hoàn thành buổi tập để vào Top 10.'), findsOneWidget);
+  });
+
   testWidgets('guides the member when nobody has DP yet', (tester) async {
     await _pump(
       tester,
