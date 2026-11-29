@@ -110,6 +110,24 @@ class _OverviewTab extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           HvpCard(
+            onTap: () => context.push(AdminPaths.leaderboard),
+            child: Row(children: <Widget>[
+              Icon(HvpIcons.trophy, color: context.hvp.gold),
+              const SizedBox(width: 12),
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                    Text('Mùa giải xếp hạng', style: context.txt.titleS),
+                    const SizedBox(height: 2),
+                    Text('Phần thưởng Top 10, kết quả mùa và trao quà.',
+                        style: context.txt.bodySmall),
+                  ])),
+              Icon(HvpIcons.caretRight, color: context.hvp.textMuted),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          HvpCard(
             onTap: () => context.push(AdminPaths.pointsAdjustment),
             child: Row(children: <Widget>[
               Icon(HvpIcons.coins, color: context.hvp.gold),

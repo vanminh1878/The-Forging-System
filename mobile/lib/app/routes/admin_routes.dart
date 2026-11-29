@@ -16,6 +16,8 @@ import '../../features/armory_admin/presentation/screens/admin_armory_reward_for
 import '../../features/armory_admin/presentation/screens/admin_armory_tiers_screen.dart';
 import '../../features/class_admin/presentation/screens/class_detail_screen.dart';
 import '../../features/class_admin/presentation/screens/class_list_screen.dart';
+import '../../features/leaderboard_admin/presentation/screens/admin_season_detail_screen.dart';
+import '../../features/leaderboard_admin/presentation/screens/admin_seasons_screen.dart';
 import '../../features/reception_memberships/presentation/screens/admin_renewal_requests_screen.dart';
 import '../../features/admin_challenges/presentation/admin_challenge_form_screen.dart';
 import '../../features/admin_challenges/presentation/admin_challenges_screen.dart';
@@ -106,6 +108,16 @@ List<RouteBase> adminRoutes() => <RouteBase>[
       GoRoute(
         path: AdminPaths.branches,
         builder: (context, state) => const BranchListScreen(),
+      ),
+      GoRoute(
+        path: AdminPaths.leaderboard,
+        builder: (context, state) => const AdminSeasonsScreen(),
+      ),
+      GoRoute(
+        path: AdminPaths.leaderboardSeasonPattern,
+        builder: (context, state) => AdminSeasonDetailScreen(
+          year: int.tryParse(state.pathParameters['year'] ?? '') ?? 0,
+        ),
       ),
       GoRoute(
         path: AdminPaths.appVersion,

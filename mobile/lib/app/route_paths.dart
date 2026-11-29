@@ -129,6 +129,11 @@ abstract final class AdminPaths {
   static const String configHistory = '/admin/settings/history';
   static const String pointsAdjustment = '/admin/points/adjustments';
   static const String rankConfiguration = '/admin/settings/ranks';
+  static const String leaderboard = '/admin/settings/leaderboard';
+  static const String leaderboardSeasonPattern =
+      '/admin/settings/leaderboard/:year';
+  static String leaderboardSeason(int year) =>
+      '/admin/settings/leaderboard/$year';
   static const String armoryRewards = '/admin/settings/armory/rewards';
   static String armoryRewardsForTier(String tierCode) =>
       '$armoryRewards?tierCode=${Uri.encodeQueryComponent(tierCode)}';

@@ -18,6 +18,7 @@ Future<bool?> showReasonSheet(
   required bool required,
   required NotifierProvider<SubmitNotifier, SubmitState> submit,
   required Future<void> Function(String? reason) onConfirm,
+  String fieldLabel = 'Lý do',
 }) =>
     showHvpSheet<bool>(
       context,
@@ -28,6 +29,7 @@ Future<bool?> showReasonSheet(
         required: required,
         submit: submit,
         onConfirm: onConfirm,
+        fieldLabel: fieldLabel,
       ),
     );
 
@@ -38,8 +40,10 @@ class _ReasonSheet extends ConsumerStatefulWidget {
     required this.required,
     required this.submit,
     required this.onConfirm,
+    required this.fieldLabel,
   });
 
+  final String fieldLabel;
   final String? warning;
   final String confirmLabel;
   final bool required;
@@ -69,7 +73,7 @@ class _ReasonSheetState extends ConsumerState<_ReasonSheet> {
   String? _validate(String? v) {
     final n = (v ?? '').trim().length;
     if (n == 0 && !widget.required) return null;
-    return n >= 3 && n <= 500 ? null : 'Lý do gồm 3–500 ký tự.';
+    return n >= 3 && n <= 500 ? null : '${widget.fieldLabel} gồm 3–500 ký tự.';
   }
 
   Future<void> _confirm() async {
@@ -97,7 +101,9 @@ class _ReasonSheetState extends ConsumerState<_ReasonSheet> {
               const SizedBox(height: 16),
             ],
             HvpTextField(
-              label: widget.required ? 'Lý do (bắt buộc)' : 'Lý do (tuỳ chọn)',
+              label: widget.required
+                  ? '${widget.fieldLabel} (bắt buộc)'
+                  : '${widget.fieldLabel} (tuỳ chọn)',
               controller: _reason,
               maxLength: 500,
               maxLines: 3,
