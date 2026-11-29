@@ -116,6 +116,14 @@ export class Database {
     return this.requireStore().tenantId;
   }
 
+  /**
+   * Identity of the current transaction, the key for caches that must not outlive it. The pooled
+   * client is not one: it is reused by later transactions, also of other tenants.
+   */
+  currentTx(): object {
+    return this.requireStore();
+  }
+
   hasContext(): boolean {
     return storage.getStore() !== undefined;
   }
