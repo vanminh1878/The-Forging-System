@@ -89,3 +89,14 @@ Mỗi lần đổi ghi audit `LEADERBOARD_SEASON_CONFIG` (giá trị cũ, giá t
 | `LEADERBOARD_SEASON_YEAR_INVALID` | 422 | Tạo mùa không phải năm nay hoặc năm sau |
 | `LEADERBOARD_SEASON_CLOSED` | 409 | Mùa đã chốt, phần thưởng không sửa được |
 | `VALIDATION_ERROR` | 400 | Thiếu field, quá độ dài, thừa khóa trong `prizes` |
+
+## Chốt mùa cuối năm (LB-05)
+
+Job `leaderboard-close` ("Chốt mùa bảng xếp hạng DP") chạy **00:20 hằng ngày** theo `APP_TIMEZONE`; admin chạy tay được qua [`POST /admin/batch-jobs/leaderboard-close/run`](batch.md). Mỗi lần chạy, trong một transaction:
+
+1. Với mỗi mùa đã qua `endsAt` mà chưa đóng: tính bảng theo đúng quy tắc của `GET /leaderboard/dp`, lưu mọi người có **hạng 1 đến 10** (đồng hạng 10 thì lấy hết) kèm DP và tên phần thưởng tại thời điểm đó, chuyển mùa sang `CLOSED`, ghi audit `LEADERBOARD_SEASON_CLOSED`.
+2. Bảo đảm năm hiện tại có mùa `ACTIVE`: tạo mới (chưa có phần thưởng) hoặc kích hoạt mùa `UPCOMING` admin đã chuẩn bị.
+
+- Chạy lại không tạo trùng. Nếu server tắt vào ngày 1/1, lần chạy kế tiếp sẽ chốt bù.
+- Danh sách trúng thưởng tính theo **trạng thái học viên lúc chạy**: ai đã `INACTIVE` lúc đó thì không có.
+- DP được ghi sổ từ 00:00 ngày 1/1 tính cho mùa mới, kể cả khi buổi tập diễn ra trong năm cũ. Dòng đảo giao dịch ghi sau khi chốt không đổi danh sách đã lưu.

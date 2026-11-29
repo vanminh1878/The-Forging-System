@@ -2,8 +2,8 @@ import { conflict, unprocessable } from '../../common/errors/app-error';
 import { clock } from '../../common/utils/clock';
 import { startOfLocalDay, zonedParts } from '../../common/utils/time';
 import type { AuditService } from '../audit/audit.service';
-import type { LeaderboardRepository, SeasonDetailRow } from './leaderboard.repository';
-import { samePrizes, seasonBounds } from './leaderboard.rules';
+import type { LeaderboardRepository, SeasonDetailRow, SeasonPrizeRow } from './leaderboard.repository';
+import { PRIZE_PLACES, prizeFor, rankByDp, samePrizes, seasonBounds, withinTop } from './leaderboard.rules';
 import type { SeasonPrizes } from './leaderboard.rules';
 
 export interface SeasonConfig {
@@ -19,6 +19,13 @@ export interface SeasonConfig {
   pendingCount: number;
 }
 
+const prizesOf = (s: SeasonPrizeRow): SeasonPrizes => ({
+  top1: s.prizeTop1,
+  top2: s.prizeTop2,
+  top3: s.prizeTop3,
+  top10: s.prizeTop10,
+});
+
 const toConfig = (s: SeasonDetailRow): SeasonConfig => ({
   id: s.id,
   year: s.seasonYear,
@@ -26,12 +33,12 @@ const toConfig = (s: SeasonDetailRow): SeasonConfig => ({
   endsAt: s.endsAt,
   status: s.status,
   closedAt: s.closedAt,
-  prizes: { top1: s.prizeTop1, top2: s.prizeTop2, top3: s.prizeTop3, top10: s.prizeTop10 },
+  prizes: prizesOf(s),
   winnersCount: s.winnersCount,
   pendingCount: s.pendingCount,
 });
 
-/** Admin side of the yearly DP leaderboard: seasons and their prizes. */
+/** Seasons of the yearly DP leaderboard: their prizes and their closing. */
 export class LeaderboardSeasonService {
   constructor(
     private readonly repo: LeaderboardRepository,
@@ -77,16 +84,60 @@ export class LeaderboardSeasonService {
     return this.detail(year);
   }
 
+  /**
+   * Closes every season that has ended (stores its winners, marks it CLOSED) and makes sure the
+   * current year has an ACTIVE season. Safe to run any number of times; a late run catches up.
+   */
+  async closeEndedSeasons(now: Date = clock.now(), by: string | null = null): Promise<string[]> {
+    const lines: string[] = [];
+    for (const season of await this.repo.lockEndedSeasons(now)) {
+      lines.push(await this.close(season, now, by));
+    }
+    const year = zonedParts(now).year;
+    const opened = await this.insertSeason(year, 'ACTIVE');
+    if (opened || (await this.repo.activateSeason(year))) lines.push(`Mở mùa giải ${year}.`);
+    return lines.length > 0 ? lines : ['Không có mùa giải cần chốt.'];
+  }
+
+  /** Freezes the winners of one season; places tied on DP all win, even past ten rows. */
+  private async close(season: SeasonPrizeRow, now: Date, by: string | null): Promise<string> {
+    const ranked = rankByDp(await this.repo.yearlyDpTotals(season.startsAt, season.endsAt));
+    const prizes = prizesOf(season);
+    const winners = withinTop(ranked, PRIZE_PLACES).map((r) => ({
+      memberId: r.memberId,
+      position: r.position,
+      dpTotal: r.dpTotal,
+      prize: prizeFor(r.position, prizes),
+    }));
+    for (const winner of winners) await this.repo.insertWinner({ seasonId: season.id, ...winner });
+    await this.repo.closeSeason(season.id, now, by);
+    await this.audit.record({
+      actorId: by,
+      action: 'LEADERBOARD_SEASON_CLOSED',
+      entityType: 'LEADERBOARD_SEASON',
+      entityId: season.id,
+      before: { year: season.seasonYear, status: season.status },
+      after: { year: season.seasonYear, status: 'CLOSED', totalRanked: ranked.length, winners },
+      reason: 'Chốt mùa giải cuối năm',
+    });
+    return `Chốt mùa giải ${season.seasonYear}: ${winners.length} người trúng thưởng.`;
+  }
+
   /** Creates the season of this year or next year; true only when this call inserted it. */
   private async createIfAllowed(year: number): Promise<boolean> {
     const current = zonedParts(clock.now()).year;
     if (year !== current && year !== current + 1) return false;
+    return this.insertSeason(year, year === current ? 'ACTIVE' : 'UPCOMING');
+  }
+
+  /** Inserts the season of `year` on its local calendar bounds, unless that year already has one. */
+  private insertSeason(year: number, status: 'UPCOMING' | 'ACTIVE'): Promise<boolean> {
     const { startDate, endDate } = seasonBounds(year);
     return this.repo.insertSeasonIfMissing(
       year,
       startOfLocalDay(startDate),
       startOfLocalDay(endDate),
-      year === current ? 'ACTIVE' : 'UPCOMING',
+      status,
     );
   }
 

@@ -34,6 +34,18 @@ export function samePrizes(a: SeasonPrizes, b: SeasonPrizes): boolean {
   return a.top1 === b.top1 && a.top2 === b.top2 && a.top3 === b.top3 && a.top10 === b.top10;
 }
 
+/** Places that win a prize; matches the check on leaderboard_season_winners.rank_position. */
+export const PRIZE_PLACES = 10;
+
+/** The prize of a place: 1st, 2nd and 3rd have their own, places 4 to 10 share `top10`. */
+export function prizeFor(position: number, prizes: SeasonPrizes): string | null {
+  if (position < 1 || position > PRIZE_PLACES) return null;
+  if (position === 1) return prizes.top1;
+  if (position === 2) return prizes.top2;
+  if (position === 3) return prizes.top3;
+  return prizes.top10;
+}
+
 /** A season is the calendar year [1 January, 1 January of the next year) in the academy's timezone. */
 export function seasonBounds(year: number): { startDate: string; endDate: string } {
   return { startDate: `${year}-01-01`, endDate: `${year + 1}-01-01` };

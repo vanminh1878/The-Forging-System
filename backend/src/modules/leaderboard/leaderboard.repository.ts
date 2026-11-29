@@ -11,12 +11,15 @@ export interface SeasonRow {
   status: 'UPCOMING' | 'ACTIVE' | 'CLOSED';
 }
 
-export interface SeasonDetailRow extends SeasonRow {
-  closedAt: Date | null;
+export interface SeasonPrizeRow extends SeasonRow {
   prizeTop1: string | null;
   prizeTop2: string | null;
   prizeTop3: string | null;
   prizeTop10: string | null;
+}
+
+export interface SeasonDetailRow extends SeasonPrizeRow {
+  closedAt: Date | null;
   winnersCount: number;
   pendingCount: number;
 }
@@ -87,6 +90,60 @@ export class LeaderboardRepository {
         WHERE id = $1`,
       [seasonId, prizes.top1, prizes.top2, prizes.top3, prizes.top10],
     );
+  }
+
+  /** Seasons that ended by `now` and are still open, oldest first, locked until the transaction ends. */
+  lockEndedSeasons(now: Date): Promise<SeasonPrizeRow[]> {
+    return sql.many<SeasonPrizeRow>(
+      `SELECT id, season_year, starts_at, ends_at, status, prize_top1, prize_top2, prize_top3, prize_top10
+         FROM leaderboard_seasons
+        WHERE status <> 'CLOSED' AND ends_at <= $1
+        ORDER BY season_year
+          FOR UPDATE`,
+      [now],
+    );
+  }
+
+  /** Stores a winner; a member who already has a row for the season is left as is. */
+  async insertWinner(winner: {
+    seasonId: string;
+    memberId: string;
+    position: number;
+    dpTotal: number;
+    prize: string | null;
+  }): Promise<void> {
+    await sql.exec(
+      `INSERT INTO leaderboard_season_winners (tenant_id, season_id, member_id, rank_position, dp_total, prize)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (season_id, member_id) DO NOTHING`,
+      [
+        db.currentTenantId(),
+        winner.seasonId,
+        winner.memberId,
+        winner.position,
+        winner.dpTotal,
+        winner.prize,
+      ],
+    );
+  }
+
+  async closeSeason(seasonId: string, closedAt: Date, closedBy: string | null): Promise<void> {
+    await sql.exec(
+      `UPDATE leaderboard_seasons
+          SET status = 'CLOSED', closed_at = $2, closed_by = $3, updated_at = now()
+        WHERE id = $1`,
+      [seasonId, closedAt, closedBy],
+    );
+  }
+
+  /** Starts a season that was prepared ahead; false when it is not UPCOMING. */
+  async activateSeason(year: number): Promise<boolean> {
+    const updated = await sql.exec(
+      `UPDATE leaderboard_seasons SET status = 'ACTIVE', updated_at = now()
+        WHERE season_year = $1 AND status = 'UPCOMING'`,
+      [year],
+    );
+    return updated === 1;
   }
 
   /**

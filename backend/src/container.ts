@@ -261,6 +261,13 @@ export function buildContainer(overrides: ContainerOverrides = {}): Container {
   services.leaderboard = leaderboard;
   const leaderboardSeasons = new LeaderboardSeasonService(leaderboardRepository, audit);
   services.leaderboardSeasons = leaderboardSeasons;
+  // Daily, so a server that was down on New Year still closes the season on its next run.
+  registerJob({
+    key: 'leaderboard-close',
+    name: 'Chốt mùa bảng xếp hạng DP',
+    cron: '20 0 * * *',
+    run: ({ now, runBy }) => leaderboardSeasons.closeEndedSeasons(now, runBy),
+  });
   // [modules:feature-modules]
 
   // ---- routers ----
