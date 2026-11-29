@@ -33,6 +33,20 @@ class ProfileTab extends StatelessWidget {
             const ProfileDetails(),
             const SizedBox(height: 12),
             HvpCard(
+              onTap: () => context.push(StudentPaths.workLog),
+              child: Row(
+                children: <Widget>[
+                  Icon(HvpIcons.list, color: context.hvp.gold),
+                  const SizedBox(width: 12),
+                  Expanded(
+                      child:
+                          Text('Nhật ký tập luyện', style: context.txt.titleS)),
+                  Icon(HvpIcons.caretRight, color: context.hvp.textMuted),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            HvpCard(
               onTap: () => context.push(StudentPaths.membership),
               child: Row(
                 children: <Widget>[

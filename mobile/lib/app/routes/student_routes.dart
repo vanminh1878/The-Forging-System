@@ -24,6 +24,7 @@ import '../../features/notifications/presentation/widgets/notification_bell.dart
 import '../../features/schedule/presentation/screens/schedule_tab.dart';
 import '../../features/schedule/presentation/screens/session_detail_screen.dart';
 import '../../features/streak/presentation/streak_screen.dart';
+import '../../features/work_log/presentation/work_log_screen.dart';
 import '../route_paths.dart';
 import '../shell/profile_tab.dart';
 import '../shell/shell_tab.dart';
@@ -79,7 +80,8 @@ List<RouteBase> studentRoutes() => <RouteBase>[
                           label: 'Thử thách',
                           icon: HvpIcons.flag,
                           small: true,
-                          onPressed: () => context.push(StudentPaths.challenges),
+                          onPressed: () =>
+                              context.push(StudentPaths.challenges),
                         ),
                       ],
                     ),
@@ -167,12 +169,7 @@ List<RouteBase> studentRoutes() => <RouteBase>[
       ),
       GoRoute(
         path: StudentPaths.workLog,
-        builder: (context, state) => const ComingSoonPage(
-          title: 'Nhật ký tập luyện',
-          owner: 'feature: work_log',
-          icon: HvpIcons.list,
-          standalone: true,
-        ),
+        builder: (context, state) => const WorkLogScreen(),
       ),
       GoRoute(
         path: StudentPaths.sessionPattern,

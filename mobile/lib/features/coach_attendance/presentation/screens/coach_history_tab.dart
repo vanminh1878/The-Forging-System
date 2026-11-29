@@ -6,9 +6,9 @@ import '../../../../app/route_paths.dart';
 import '../../../../core/design/hvp_icons.dart';
 import '../../../../core/design/hvp_layout.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/widgets/day_range_filter.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/error_state.dart';
-import '../../../../core/widgets/hvp_button.dart';
 import '../../../../core/widgets/hvp_filter_chip.dart';
 import '../../../../core/widgets/hvp_pagination_bar.dart';
 import '../../../../core/widgets/hvp_refresh.dart';
@@ -30,8 +30,6 @@ class CoachHistoryTab extends ConsumerWidget {
     final notifier = ref.read(coachHistoryQueryProvider.notifier);
     final provider = coachHistoryProvider(query);
     final async = ref.watch(provider);
-    final from = query.from;
-    final to = query.to;
 
     return HvpRefresh(
       onRefresh: () => ref.refresh(provider.future),
@@ -53,38 +51,14 @@ class CoachHistoryTab extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: HvpButton.secondary(
-                  label: from == null ? 'Từ ngày' : formatDay(from),
-                  icon: HvpIcons.eventStart,
-                  small: true,
-                  expand: true,
-                  onPressed: () => _pickDay(context, ref, query, isFrom: true),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: HvpButton.secondary(
-                  label: to == null ? 'Đến ngày' : formatDay(to),
-                  icon: HvpIcons.eventEnd,
-                  small: true,
-                  expand: true,
-                  onPressed: () => _pickDay(context, ref, query, isFrom: false),
-                ),
-              ),
-            ],
+          DayRangeFilter(
+            from: query.from,
+            to: query.to,
+            lastDay: ref.watch(scheduleTodayProvider),
+            fromHelp: 'Chấm từ ngày',
+            toHelp: 'Chấm đến ngày',
+            onChanged: notifier.setRange,
           ),
-          if (from != null || to != null)
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: () => notifier.setRange(null, null),
-                icon: const Icon(HvpIcons.close, size: 18),
-                label: const Text('Bỏ lọc ngày'),
-              ),
-            ),
           const SizedBox(height: 12),
           ...async.when(
             skipLoadingOnRefresh: true,
@@ -149,34 +123,6 @@ class CoachHistoryTab extends ConsumerWidget {
         ],
       ),
     );
-  }
-
-  /// `dd/MM/yyyy` of a date-only value.
-  static String formatDay(DateTime day) => formatCalendarDate(toIsoDate(day));
-
-  /// One end of the period (calendar or typed input). Picking one end past the
-  /// other moves the other with it, so the range is never reversed.
-  Future<void> _pickDay(BuildContext context, WidgetRef ref, HistoryQuery query,
-      {required bool isFrom}) async {
-    final today = ref.read(scheduleTodayProvider);
-    DateTime local(DateTime d) => DateTime(d.year, d.month, d.day);
-    final current = (isFrom ? query.from : query.to) ?? today;
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: local(current),
-      firstDate: DateTime(2025),
-      lastDate: local(today),
-      helpText: isFrom ? 'Chấm từ ngày' : 'Chấm đến ngày',
-    );
-    if (picked == null) return;
-    final day = DateTime.utc(picked.year, picked.month, picked.day);
-    var from = isFrom ? day : query.from;
-    var to = isFrom ? query.to : day;
-    if (from != null && to != null && from.isAfter(to)) {
-      from = day;
-      to = day;
-    }
-    ref.read(coachHistoryQueryProvider.notifier).setRange(from, to);
   }
 
   static IconData _icon(HistoryStatus status) => switch (status) {
