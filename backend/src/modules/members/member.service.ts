@@ -194,7 +194,7 @@ export class MemberService {
       if (!roles.includes('ADMIN') && !roles.includes('SUPER_ADMIN')) throw forbidden('Chỉ Admin mới kích hoạt lại tài khoản INACTIVE.');
     }
 
-    await this.repo.setStatus(input);
+    await this.repo.setStatus({ ...input, at: clock.now() });
     await this.audit.record({
       actorId: input.by,
       action: 'MEMBERSHIP_STATUS_CHANGED',

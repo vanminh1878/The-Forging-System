@@ -2,6 +2,10 @@
 
 Vai trò xem [README](README.md). Tất cả endpoint chỉ dành cho **A** (`ADMIN`, `SUPER_ADMIN`). Job tự chạy theo cron (múi giờ `APP_TIMEZONE`) cho từng tenant; admin cũng có thể chạy tay.
 
+| `key` | Việc | Lịch | Chi tiết |
+|---|---|---|---|
+| `expiry` | Đóng gói tập hết hạn, kích hoạt gói nối tiếp, đóng băng tài khoản | mỗi giờ, phút 15 | [`memberships.md`](memberships.md) |
+
 Mỗi lần chạy ghi đúng 1 dòng `batch_runs` (chỉ thêm, không sửa/xoá), kèm audit `BATCH_RUN` (entityType `BATCH`).
 
 Object lần chạy (`BatchRun`):

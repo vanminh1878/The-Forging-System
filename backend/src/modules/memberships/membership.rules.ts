@@ -1,4 +1,4 @@
-import { daysBetween } from '../../common/utils/time';
+import { addDays, daysBetween } from '../../common/utils/time';
 
 export type RenewNotice = 'NO_PACKAGE' | 'ENDED' | 'ENDING_SOON' | 'OK';
 
@@ -45,6 +45,39 @@ export function isEndingSoon(u: MembershipUsage, remindDays: number, remindSessi
     (u.sessionsRemaining !== null && u.sessionsRemaining <= remindSessions)
   );
 }
+
+export type PackageEnding = 'EXPIRED' | 'COMPLETED';
+
+/**
+ * How an ACTIVE package ends on `today`, or null while it stays open. A used-up package waits until
+ * the coach has graded every charged session, because an absence gives the session back.
+ */
+export function endingOf(
+  m: {
+    endDate: string | null;
+    totalSessions: number | null;
+    usedSessions: number;
+    expireOnZero: boolean;
+    awaitingCoach: boolean;
+  },
+  today: string,
+): PackageEnding | null {
+  if (m.endDate !== null && m.endDate < today) return 'EXPIRED';
+  const usedUp = m.totalSessions !== null && m.usedSessions >= m.totalSessions;
+  return usedUp && m.expireOnZero && !m.awaitingCoach ? 'COMPLETED' : null;
+}
+
+/** A queued package starts today and keeps its length, so an early or late switch loses no days. */
+export function periodFrom(
+  planned: { startDate: string; endDate: string | null },
+  today: string,
+): { startDate: string; endDate: string | null } {
+  const length = planned.endDate === null ? null : daysBetween(planned.startDate, planned.endDate);
+  return { startDate: today, endDate: length === null ? null : addDays(today, length) };
+}
+
+/** `2026-10-24` -> `24/10/2026` */
+export const formatDmy = (d: string) => d.split('-').reverse().join('/');
 
 export function renewNoticeOf(input: {
   current: MembershipUsage | null;

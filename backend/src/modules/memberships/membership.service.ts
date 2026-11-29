@@ -19,7 +19,7 @@ import type {
   RenewalFilter,
   RenewalRow,
 } from './membership.repository';
-import { isEndingSoon, isUsableOn, isValid, renewNoticeOf, usageOf } from './membership.rules';
+import { formatDmy, isEndingSoon, isUsableOn, isValid, renewNoticeOf, usageOf } from './membership.rules';
 
 /** Package catalogue, memberships and renewal requests. */
 export class MembershipService implements MembershipPort {
@@ -466,8 +466,6 @@ function requireReason(reason: string | undefined): string {
   if (!reason?.trim()) throw badRequest('Vui lòng nhập lý do huỷ.', undefined, 'CANCEL_REASON_REQUIRED');
   return reason.trim();
 }
-
-const formatDmy = (d: string) => d.split('-').reverse().join('/');
 
 const toMembershipView = (m: MembershipRow, withEvidence = false) => ({
   id: m.id,

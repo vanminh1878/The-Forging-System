@@ -335,10 +335,30 @@ Sự kiện phát đồng bộ trong transaction, payload `MembershipEvent { mem
 
 | Sự kiện | Khi nào |
 |---|---|
-| `MEMBERSHIP_ACTIVATED` | Gói mới `ACTIVE` (kích hoạt / duyệt gia hạn) |
+| `MEMBERSHIP_ACTIVATED` | Gói mới `ACTIVE` (kích hoạt / duyệt gia hạn / job kích hoạt gói nối tiếp) |
 | `MEMBERSHIP_SCHEDULED` | Gói mới xếp nối tiếp (gia hạn sớm) |
-| `MEMBERSHIP_EXPIRED` | Gói cũ hết hiệu lực bị gói mới thay |
+| `MEMBERSHIP_EXPIRED` | Gói cũ hết hiệu lực bị gói mới thay, hoặc job đóng gói quá ngày |
 | `MEMBERSHIP_CANCELLED` | Huỷ gói (MEM-06) |
-| `MEMBERSHIP_COMPLETED` | `consumeSession` dùng hết buổi |
+| `MEMBERSHIP_COMPLETED` | `consumeSession` dùng hết buổi, hoặc job đóng gói đã hết buổi |
 
 Hiện chưa có consumer.
+
+## MJOB-01 — Job đóng gói hết hạn (`expiry`)
+
+Chạy mỗi giờ (phút 15), admin chạy tay được qua [`batch.md`](batch.md). Chạy lại không đổi kết quả. Mỗi học viên một savepoint: lỗi của một người không hoàn tác người khác, dòng lỗi nằm trong `resultLines`.
+
+| Gói đang `ACTIVE` | Kết quả |
+|---|---|
+| Quá `end_date` (ngày cuối vẫn còn hiệu lực) | `EXPIRED` ngay |
+| Hết buổi (loại gói `expire_on_zero_sessions`) và **không còn buổi nào chờ coach chấm** (`AWAITING_COACH`) | `COMPLETED` |
+| Hết buổi nhưng còn buổi chờ coach chấm | Giữ nguyên, kể cả khi đã có gói nối tiếp (coach chấm vắng thì lượt được hoàn) |
+| Không giới hạn ngày và buổi, hoặc còn hiệu lực | Giữ nguyên |
+
+Sau khi không còn gói `ACTIVE`:
+
+- Có gói `SCHEDULED`: kích hoạt **từ hôm nay**, giữ nguyên số ngày. Trạng thái tài khoản không đổi. Học viên nhận thông báo `RENEWAL_COMPLETED` ("GÓI NỐI TIẾP ĐÃ KÍCH HOẠT").
+- Không có: học viên đang `ACTIVE` chuyển `FROZEN` (kênh `BATCH`), nhận thông báo `MEMBERSHIP_EXPIRE` ("GÓI TẬP ĐÃ KẾT THÚC"); lễ tân nhận **một** thông báo tổng cho mỗi lần chạy.
+- Học viên `FROZEN` hoặc `INACTIVE` giữ nguyên trạng thái. Người chưa từng có gói không bị đụng.
+- Tài khoản được nhân viên mở lại tay sau khi gói kết thúc **không** bị đóng băng lại; chỉ gói kết thúc sau lần đổi trạng thái đó mới đóng băng tiếp.
+
+Audit `MEMBERSHIP_EXPIRED` / `MEMBERSHIP_COMPLETED` / `MEMBERSHIP_ACTIVATED` với `actor_id` trống (hệ thống).
