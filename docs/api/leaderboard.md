@@ -1,4 +1,4 @@
-# Bảng xếp hạng DP theo năm (LB-02)
+# Bảng xếp hạng DP theo năm (LB-02, LB-04 đến LB-07)
 
 Base URL `/api/v1`. Header `X-Tenant-Code`, `Authorization: Bearer <token>`. Học viên (M) và mọi staff (S) đều gọi được; không có quyền thì 403.
 
@@ -49,3 +49,43 @@ Bảng xếp hạng DP của một mùa giải (một năm dương lịch, theo 
 |---|---|---|
 | `LEADERBOARD_SEASON_NOT_FOUND` | 404 | Chưa có mùa giải của năm yêu cầu |
 | `VALIDATION_ERROR` | 400 | `year` / `top` sai kiểu hoặc ngoài khoảng |
+
+## Mùa giải và phần thưởng (LB-04) - chỉ admin (A)
+
+Mỗi mùa là một năm dương lịch theo giờ Việt Nam; ngày bắt đầu, kết thúc và trạng thái do hệ thống đặt, admin chỉ nhập phần thưởng.
+
+### GET /admin/leaderboard/seasons
+
+Mọi mùa giải, mới nhất trước.
+
+```json
+{
+  "data": [
+    { "id": "0f6a…", "year": 2026, "startsAt": "2025-12-31T17:00:00.000Z", "endsAt": "2026-12-31T17:00:00.000Z",
+      "status": "ACTIVE", "closedAt": null,
+      "prizes": { "top1": "Găng tay Rival", "top2": "Túi đấm", "top3": "Áo HVP", "top10": null },
+      "winnersCount": 0, "pendingCount": 0 }
+  ]
+}
+```
+
+`winnersCount` là số người trúng thưởng đã lưu khi chốt mùa, `pendingCount` là số người chưa nhận quà.
+
+### PUT /admin/leaderboard/seasons/:year
+
+Đặt phần thưởng của mùa. Mùa của **năm nay** (`ACTIVE`) hoặc **năm sau** (`UPCOMING`) chưa có thì được tạo luôn.
+
+| Field | Kiểu | Bắt buộc | Ghi chú |
+|---|---|---|---|
+| prizes.top1, top2, top3 | string 1-200 hoặc null | có | Phần thưởng hạng 1, 2, 3 |
+| prizes.top10 | string 1-200 hoặc null | có | Phần thưởng **mỗi người** ở hạng 4 đến 10 |
+| reason | string 3-500 | có | Lý do, ghi vào audit |
+
+Chuỗi được cắt khoảng trắng hai đầu. Trả về mùa giải như trên. Gửi lại đúng phần thưởng đang có thì không đổi gì và không ghi audit.
+Mỗi lần đổi ghi audit `LEADERBOARD_SEASON_CONFIG` (giá trị cũ, giá trị mới, lý do).
+
+| Mã | HTTP | Khi nào |
+|---|---|---|
+| `LEADERBOARD_SEASON_YEAR_INVALID` | 422 | Tạo mùa không phải năm nay hoặc năm sau |
+| `LEADERBOARD_SEASON_CLOSED` | 409 | Mùa đã chốt, phần thưởng không sửa được |
+| `VALIDATION_ERROR` | 400 | Thiếu field, quá độ dài, thừa khóa trong `prizes` |

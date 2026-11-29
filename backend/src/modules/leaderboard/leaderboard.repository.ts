@@ -1,5 +1,7 @@
+import { db } from '../../db/database';
 import { sql } from '../../db/sql';
 import { EXCLUDED_SOURCES, RANKED_STATUSES } from './leaderboard.rules';
+import type { SeasonPrizes } from './leaderboard.rules';
 
 export interface SeasonRow {
   id: string;
@@ -7,6 +9,16 @@ export interface SeasonRow {
   startsAt: Date;
   endsAt: Date;
   status: 'UPCOMING' | 'ACTIVE' | 'CLOSED';
+}
+
+export interface SeasonDetailRow extends SeasonRow {
+  closedAt: Date | null;
+  prizeTop1: string | null;
+  prizeTop2: string | null;
+  prizeTop3: string | null;
+  prizeTop10: string | null;
+  winnersCount: number;
+  pendingCount: number;
 }
 
 export interface MemberYearlyDp {
@@ -24,6 +36,56 @@ export class LeaderboardRepository {
       `SELECT id, season_year, starts_at, ends_at, status
          FROM leaderboard_seasons WHERE season_year = $1`,
       [year],
+    );
+  }
+
+  /** Seasons with their prizes and winner counts, newest first; only `year` when given. */
+  seasonDetails(year: number | null = null): Promise<SeasonDetailRow[]> {
+    return sql.many<SeasonDetailRow>(
+      `SELECT s.id, s.season_year, s.starts_at, s.ends_at, s.status, s.closed_at,
+              s.prize_top1, s.prize_top2, s.prize_top3, s.prize_top10,
+              COUNT(w.id)::int AS winners_count,
+              COUNT(w.id) FILTER (WHERE w.prize_status = 'PENDING')::int AS pending_count
+         FROM leaderboard_seasons s
+         LEFT JOIN leaderboard_season_winners w ON w.season_id = s.id
+        WHERE $1::int IS NULL OR s.season_year = $1::int
+        GROUP BY s.id
+        ORDER BY s.season_year DESC`,
+      [year],
+    );
+  }
+
+  /** The season row, locked until the transaction ends. */
+  lockSeason(year: number): Promise<SeasonRow | null> {
+    return sql.one<SeasonRow>(
+      `SELECT id, season_year, starts_at, ends_at, status
+         FROM leaderboard_seasons WHERE season_year = $1 FOR UPDATE`,
+      [year],
+    );
+  }
+
+  /** True when the season was inserted, false when that year already had one. */
+  async insertSeasonIfMissing(
+    year: number,
+    startsAt: Date,
+    endsAt: Date,
+    status: 'UPCOMING' | 'ACTIVE',
+  ): Promise<boolean> {
+    const inserted = await sql.exec(
+      `INSERT INTO leaderboard_seasons (tenant_id, season_year, starts_at, ends_at, status)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (tenant_id, season_year) DO NOTHING`,
+      [db.currentTenantId(), year, startsAt, endsAt, status],
+    );
+    return inserted === 1;
+  }
+
+  async updatePrizes(seasonId: string, prizes: SeasonPrizes): Promise<void> {
+    await sql.exec(
+      `UPDATE leaderboard_seasons
+          SET prize_top1 = $2, prize_top2 = $3, prize_top3 = $4, prize_top10 = $5, updated_at = now()
+        WHERE id = $1`,
+      [seasonId, prizes.top1, prizes.top2, prizes.top3, prizes.top10],
     );
   }
 

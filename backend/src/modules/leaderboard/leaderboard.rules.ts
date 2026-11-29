@@ -18,6 +18,27 @@ export const EXCLUDED_SOURCES = ['OPENING'] as const;
  */
 export const RANKED_STATUSES = ['ACTIVE', 'FROZEN'] as const;
 
+export const PRIZE_MAX_LENGTH = 200;
+export const REASON_MIN_LENGTH = 3;
+export const REASON_MAX_LENGTH = 500;
+
+/** The prizes of a season; null while none is announced. `top10` is for places 4 to 10. */
+export interface SeasonPrizes {
+  top1: string | null;
+  top2: string | null;
+  top3: string | null;
+  top10: string | null;
+}
+
+export function samePrizes(a: SeasonPrizes, b: SeasonPrizes): boolean {
+  return a.top1 === b.top1 && a.top2 === b.top2 && a.top3 === b.top3 && a.top10 === b.top10;
+}
+
+/** A season is the calendar year [1 January, 1 January of the next year) in the academy's timezone. */
+export function seasonBounds(year: number): { startDate: string; endDate: string } {
+  return { startDate: `${year}-01-01`, endDate: `${year + 1}-01-01` };
+}
+
 export interface DpTotal {
   memberId: string;
   fullName: string;

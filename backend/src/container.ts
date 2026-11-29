@@ -73,6 +73,7 @@ import { checkinRoutes } from './modules/checkin/checkin.routes';
 import { CheckinCodeService } from './modules/checkin/checkin-code.service';
 import { CheckinSessionService } from './modules/checkin/checkin-session.service';
 import { CheckinService } from './modules/checkin/checkin.service';
+import { LeaderboardSeasonService } from './modules/leaderboard/leaderboard-season.service';
 import { LeaderboardRepository } from './modules/leaderboard/leaderboard.repository';
 import { leaderboardRoutes } from './modules/leaderboard/leaderboard.routes';
 import { LeaderboardService } from './modules/leaderboard/leaderboard.service';
@@ -106,6 +107,7 @@ export interface Container {
     checkinSessions: CheckinSessionService;
     checkin: CheckinService;
     leaderboard: LeaderboardService;
+    leaderboardSeasons: LeaderboardSeasonService;
     adminArmory: AdminArmoryService;
     inventory: InventoryService;
     streak: StreakService;
@@ -254,8 +256,11 @@ export function buildContainer(overrides: ContainerOverrides = {}): Container {
   services.checkinSessions = checkinSessions;
   const checkin = new CheckinService(checkinRepository, checkinCodes, checkinSessions, audit);
   services.checkin = checkin;
-  const leaderboard = new LeaderboardService(new LeaderboardRepository());
+  const leaderboardRepository = new LeaderboardRepository();
+  const leaderboard = new LeaderboardService(leaderboardRepository);
   services.leaderboard = leaderboard;
+  const leaderboardSeasons = new LeaderboardSeasonService(leaderboardRepository, audit);
+  services.leaderboardSeasons = leaderboardSeasons;
   // [modules:feature-modules]
 
   // ---- routers ----
@@ -285,7 +290,7 @@ export function buildContainer(overrides: ContainerOverrides = {}): Container {
     scheduleRoutes(schedule),
     courseRoutes(courses),
     checkinRoutes(checkinCodes, checkinSessions, checkin),
-    leaderboardRoutes(leaderboard),
+    leaderboardRoutes(leaderboard, leaderboardSeasons),
     // [routers:feature-modules]
   ];
 
