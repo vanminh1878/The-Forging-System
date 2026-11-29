@@ -1,11 +1,24 @@
-import { conflict, unprocessable } from '../../common/errors/app-error';
+import { AppError, conflict, unprocessable } from '../../common/errors/app-error';
 import { clock } from '../../common/utils/clock';
 import { startOfLocalDay, zonedParts } from '../../common/utils/time';
 import type { AuditService } from '../audit/audit.service';
 import { NotificationEvent } from '../notifications/notification.events';
 import type { NotifierPort } from '../notifications/notification.service';
-import type { LeaderboardRepository, SeasonDetailRow, SeasonPrizeRow } from './leaderboard.repository';
-import { PRIZE_PLACES, prizeFor, rankByDp, samePrizes, seasonBounds, withinTop } from './leaderboard.rules';
+import type {
+  LeaderboardRepository,
+  SeasonDetailRow,
+  SeasonPrizeRow,
+  WinnerRow,
+} from './leaderboard.repository';
+import {
+  inBoardOrder,
+  PRIZE_PLACES,
+  prizeFor,
+  rankByDp,
+  samePrizes,
+  seasonBounds,
+  withinTop,
+} from './leaderboard.rules';
 import type { SeasonPrizes } from './leaderboard.rules';
 
 export interface SeasonConfig {
@@ -160,6 +173,50 @@ export class LeaderboardSeasonService {
       `Đã chốt bảng xếp hạng ${season.year}`,
       summary,
     );
+  }
+
+  /** The stored winners of a season; empty until it is closed. */
+  async winners(year: number): Promise<{ season: SeasonConfig; items: WinnerRow[] }> {
+    const [season] = await this.repo.seasonDetails(year);
+    if (!season) {
+      throw new AppError(404, 'LEADERBOARD_SEASON_NOT_FOUND', `Chưa có mùa giải năm ${year}`);
+    }
+    return { season: toConfig(season), items: inBoardOrder(await this.repo.winners(season.id)) };
+  }
+
+  /**
+   * Records that a prize was handed over. Repeating the call returns the winner unchanged, keeping
+   * who handed it over and when the first time.
+   */
+  async award(winnerId: string, note: string, by: string): Promise<WinnerRow> {
+    const current = await this.repo.lockWinner(winnerId);
+    if (!current) {
+      throw new AppError(404, 'LEADERBOARD_WINNER_NOT_FOUND', 'Không tìm thấy người trúng thưởng');
+    }
+    if (current.prizeStatus === 'CANCELLED') {
+      throw conflict('Phần thưởng này đã bị hủy', 'LEADERBOARD_PRIZE_CANCELLED');
+    }
+    if (current.prizeStatus === 'PENDING') {
+      await this.repo.markAwarded(winnerId, by, clock.now(), note);
+      const after = (await this.repo.winner(winnerId)) as WinnerRow;
+      await this.audit.record({
+        actorId: by,
+        action: 'LEADERBOARD_PRIZE_AWARDED',
+        entityType: 'LEADERBOARD_WINNER',
+        entityId: winnerId,
+        before: { prizeStatus: current.prizeStatus },
+        after: {
+          prizeStatus: after.prizeStatus,
+          memberId: after.memberId,
+          position: after.position,
+          prize: after.prize,
+          awardedAt: after.awardedAt,
+        },
+        reason: note,
+      });
+      return after;
+    }
+    return (await this.repo.winner(winnerId)) as WinnerRow;
   }
 
   /** Creates the season of this year or next year; true only when this call inserted it. */

@@ -110,3 +110,56 @@ Job `leaderboard-close` ("Chốt mùa bảng xếp hạng DP") chạy **00:20 h�
 
 - Mỗi học viên nhận một lần cho mỗi mùa. Tắt mẫu `LEADERBOARD_TOP` thì học viên không nhận, admin vẫn nhận.
 - Hạng chưa cấu hình phần thưởng thì `{prize}` là "sẽ được thông báo sau".
+
+## Trúng thưởng và trao quà (LB-07) - chỉ admin (A)
+
+### GET /admin/leaderboard/seasons/:year/winners
+
+`{ "season": <như GET /admin/leaderboard/seasons>, "items": [...] }`. Mùa chưa chốt thì `items` rỗng. Xếp theo hạng, cùng hạng theo tên.
+
+```json
+{
+  "id": "9b0e…", "memberId": "6b1f…", "fullName": "Nguyễn Văn A", "avatarUrl": null, "phone": "0911000001",
+  "position": 1, "dpTotal": 5120, "prize": "Găng tay Rival",
+  "prizeStatus": "PENDING", "awardedAt": null, "awardedBy": null, "awardedByName": null, "note": null
+}
+```
+
+`prizeStatus`: `PENDING` (chờ trao), `AWARDED` (đã trao), `CANCELLED` (đã hủy; chưa có API nào tạo trạng thái này).
+
+### POST /admin/leaderboard/winners/:winnerId/award
+
+Body `{ "note": "Đã trao tại quầy Quận 1" }` (bắt buộc, 3-500 ký tự; đồng thời là lý do trong audit). Trả về người trúng thưởng như trên và ghi audit `LEADERBOARD_PRIZE_AWARDED`.
+Gọi lại cho phần thưởng **đã trao** trả 200 với dữ liệu cũ (giữ người trao, giờ trao, ghi chú lần đầu), không ghi audit. Không có API hoàn tác.
+
+| Mã | HTTP | Khi nào |
+|---|---|---|
+| `LEADERBOARD_SEASON_NOT_FOUND` | 404 | Không có mùa của năm đó |
+| `LEADERBOARD_WINNER_NOT_FOUND` | 404 | Không có người trúng thưởng đó |
+| `LEADERBOARD_PRIZE_CANCELLED` | 409 | Phần thưởng đã bị hủy |
+| `VALIDATION_ERROR` | 400 | `note` thiếu hoặc sai độ dài, id không phải uuid |
+
+## Kết quả mùa giải cho học viên (dùng cho LB-10) - M và S
+
+### GET /leaderboard/seasons
+
+Các mùa `ACTIVE` và `CLOSED`, mới nhất trước: `year`, `startsAt`, `endsAt`, `status`, `closedAt`, `prizes`. Mùa admin chuẩn bị trước (`UPCOMING`) không hiện.
+
+### GET /leaderboard/seasons/:year/winners
+
+```json
+{
+  "data": {
+    "season": { "year": 2026, "status": "CLOSED", "closedAt": "2026-12-31T17:20:00.000Z",
+      "startsAt": "…", "endsAt": "…", "prizes": { "top1": "…", "top2": "…", "top3": "…", "top10": "…" } },
+    "items": [ { "position": 1, "memberId": "6b1f…", "fullName": "Nguyễn Văn A", "avatarUrl": null,
+      "dpTotal": 5120, "prize": "Găng tay Rival", "isMe": false } ],
+    "me": { "position": 4, "dpTotal": 3100, "prize": "Băng quấn tay", "prizeStatus": "PENDING" }
+  }
+}
+```
+
+- Danh sách là bản **đã lưu lúc chốt**, không tính lại. Mùa chưa chốt: `items` rỗng.
+- Không trả số điện thoại, ghi chú hay người trao. `prizeStatus` chỉ có trong `me` của chính người đó.
+- `me` = `null` với staff và học viên không trúng thưởng.
+- `LEADERBOARD_SEASON_NOT_FOUND` (404) khi không có mùa hoặc mùa còn `UPCOMING`.

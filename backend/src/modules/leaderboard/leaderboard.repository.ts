@@ -24,6 +24,29 @@ export interface SeasonDetailRow extends SeasonPrizeRow {
   pendingCount: number;
 }
 
+export interface WinnerRow {
+  id: string;
+  memberId: string;
+  fullName: string;
+  avatarUrl: string | null;
+  phone: string | null;
+  position: number;
+  dpTotal: number;
+  prize: string | null;
+  prizeStatus: 'PENDING' | 'AWARDED' | 'CANCELLED';
+  awardedAt: Date | null;
+  awardedBy: string | null;
+  awardedByName: string | null;
+  note: string | null;
+}
+
+const WINNER_SELECT = `SELECT w.id, w.member_id, u.full_name, u.avatar_url, u.phone,
+       w.rank_position AS position, w.dp_total, w.prize, w.prize_status,
+       w.awarded_at, w.awarded_by, a.full_name AS awarded_by_name, w.note
+  FROM leaderboard_season_winners w
+  JOIN users u ON u.id = w.member_id
+  LEFT JOIN users a ON a.id = w.awarded_by`;
+
 export interface MemberYearlyDp {
   memberId: string;
   fullName: string;
@@ -144,6 +167,31 @@ export class LeaderboardRepository {
       [year],
     );
     return updated === 1;
+  }
+
+  /** The stored winners of a season, in no particular order. */
+  winners(seasonId: string): Promise<WinnerRow[]> {
+    return sql.many<WinnerRow>(`${WINNER_SELECT} WHERE w.season_id = $1`, [seasonId]);
+  }
+
+  winner(winnerId: string): Promise<WinnerRow | null> {
+    return sql.one<WinnerRow>(`${WINNER_SELECT} WHERE w.id = $1`, [winnerId]);
+  }
+
+  /** The prize state of a winner, with the row locked until the transaction ends. */
+  lockWinner(winnerId: string): Promise<{ prizeStatus: WinnerRow['prizeStatus'] } | null> {
+    return sql.one(`SELECT prize_status FROM leaderboard_season_winners WHERE id = $1 FOR UPDATE`, [
+      winnerId,
+    ]);
+  }
+
+  async markAwarded(winnerId: string, by: string, at: Date, note: string): Promise<void> {
+    await sql.exec(
+      `UPDATE leaderboard_season_winners
+          SET prize_status = 'AWARDED', awarded_by = $2, awarded_at = $3, note = $4, updated_at = now()
+        WHERE id = $1`,
+      [winnerId, by, at, note],
+    );
   }
 
   /**

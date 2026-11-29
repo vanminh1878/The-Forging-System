@@ -17,6 +17,17 @@ export const seasonYear = z.coerce.number().int().min(2000).max(2200);
 
 export const seasonParam = z.object({ year: seasonYear });
 
+export const winnerParam = z.object({ winnerId: z.string().uuid() });
+
+/** The note of a handover; it is also the reason written to the audit trail. */
+export const awardBody = z.object({
+  note: requiredText(
+    REASON_MIN_LENGTH,
+    REASON_MAX_LENGTH,
+    `Ghi chú phải từ ${REASON_MIN_LENGTH} đến ${REASON_MAX_LENGTH} ký tự`,
+  ),
+});
+
 export const seasonConfigBody = z.object({
   prizes: z
     .object({ top1: prizeText, top2: prizeText, top3: prizeText, top10: prizeText })

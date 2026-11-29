@@ -76,6 +76,18 @@ export function rankByDp<T extends DpTotal>(rows: readonly T[]): Ranked<T>[] {
   return out;
 }
 
+/** Stored winners in board order: by place, then name, then id (the same tie order as the board). */
+export function inBoardOrder<T extends { position: number; fullName: string; memberId: string }>(
+  rows: readonly T[],
+): T[] {
+  return [...rows].sort(
+    (a, b) =>
+      a.position - b.position ||
+      a.fullName.localeCompare(b.fullName, 'vi') ||
+      a.memberId.localeCompare(b.memberId),
+  );
+}
+
 /** Everyone whose position is within the top N, so a tie on the last place keeps all tied members. */
 export function withinTop<T extends DpTotal>(ranked: readonly Ranked<T>[], top: number): Ranked<T>[] {
   return ranked.filter((r) => r.position <= top);
