@@ -8,6 +8,7 @@ import 'package:hvp_forging/core/storage/token_store.dart';
 import 'package:hvp_forging/features/leaderboard/data/leaderboard_api.dart';
 import 'package:hvp_forging/features/leaderboard/data/leaderboard_repository_impl.dart';
 import 'package:hvp_forging/features/leaderboard/domain/leaderboard.dart';
+import 'package:hvp_forging/features/leaderboard/domain/season_results.dart';
 
 import '../../helpers/scripted_adapter.dart';
 
@@ -90,6 +91,63 @@ void main() {
     final t = _build((o) => errorEnvelope(
         404, 'LEADERBOARD_SEASON_NOT_FOUND', 'Chưa có mùa giải năm 2027'));
     expect(await t.repo.currentBoard(), isNull);
+  });
+
+  test('reads the seasons with their prizes', () async {
+    final t = _build((o) => okEnvelope(<dynamic>[
+          <String, dynamic>{
+            'year': 2026,
+            'status': 'CLOSED',
+            'prizes': <String, dynamic>{
+              'top1': 'Găng tay',
+              'top2': null,
+              'top3': null,
+              'top10': 'Áo',
+            },
+          },
+        ]));
+
+    final season = (await t.repo.seasons()).single;
+
+    expect(t.adapter.requests.single.path, '/leaderboard/seasons');
+    expect(season.status, SeasonStatus.closed);
+    expect(season.prizes.top1, 'Găng tay');
+    expect(season.prizes.top2, isNull);
+    expect(season.prizes.top10, 'Áo');
+  });
+
+  test('reads the winners of a season and my own prize', () async {
+    final t = _build((o) => okEnvelope(<String, dynamic>{
+          'season': <String, dynamic>{
+            'year': 2026,
+            'status': 'CLOSED',
+            'prizes': <String, dynamic>{'top1': 'Găng tay'},
+          },
+          'items': <dynamic>[
+            <String, dynamic>{
+              'position': 1,
+              'memberId': 'm1',
+              'fullName': 'Nguyễn Văn An',
+              'avatarUrl': null,
+              'dpTotal': 5120,
+              'prize': 'Găng tay',
+              'isMe': true,
+            },
+          ],
+          'me': <String, dynamic>{
+            'position': 1,
+            'dpTotal': 5120,
+            'prize': 'Găng tay',
+            'prizeStatus': 'AWARDED',
+          },
+        }));
+
+    final results = await t.repo.results(2026);
+
+    expect(t.adapter.requests.single.path, '/leaderboard/seasons/2026/winners');
+    expect(results.items.single.prize, 'Găng tay');
+    expect(results.items.single.isMe, isTrue);
+    expect(results.me?.status, PrizeStatus.awarded);
   });
 
   test('passes other errors on', () async {

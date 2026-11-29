@@ -222,7 +222,9 @@ class _NotificationTile extends StatelessWidget {
 
 /// The icon of an event; anything unknown (including admin broadcasts) gets the bell.
 IconData notificationIcon(String eventType) {
-  if (eventType.startsWith('RANK')) return HvpIcons.trophy;
+  if (eventType.startsWith('RANK') || eventType.startsWith('LEADERBOARD')) {
+    return HvpIcons.trophy;
+  }
   if (eventType.startsWith('STREAK')) return HvpIcons.fire;
   if (eventType.startsWith('CHALLENGE')) return HvpIcons.flag;
   if (eventType.startsWith('ARMORY') || eventType.startsWith('REDEEM')) {

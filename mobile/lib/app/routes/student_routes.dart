@@ -159,7 +159,9 @@ List<RouteBase> studentRoutes() => <RouteBase>[
       ),
       GoRoute(
         path: StudentPaths.leaderboard,
-        builder: (context, state) => const LeaderboardScreen(),
+        builder: (context, state) => LeaderboardScreen(
+          showResults: state.uri.queryParameters['tab'] == 'results',
+        ),
       ),
       GoRoute(
         path: StudentPaths.challenges,

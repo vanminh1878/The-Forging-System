@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hvp_forging/features/leaderboard/domain/leaderboard.dart';
 import 'package:hvp_forging/features/leaderboard/domain/leaderboard_rules.dart';
+import 'package:hvp_forging/features/leaderboard/domain/season_results.dart';
 
 import 'fixtures.dart';
 
@@ -12,6 +13,25 @@ List<BoardEntry> _winners(int cutoff) => <BoardEntry>[
     ];
 
 void main() {
+  test('prizeGroups lists the four groups in order', () {
+    final groups = prizeGroups(const SeasonPrizes(top1: 'A', top10: 'D'));
+    expect(groups, <(String, String?)>[
+      ('Hạng 1', 'A'),
+      ('Hạng 2', null),
+      ('Hạng 3', null),
+      ('Hạng 4 – 10', 'D'),
+    ]);
+  });
+
+  test('closedSeasons keeps closed seasons, newest first', () {
+    final closed = closedSeasons(<SeasonSummary>[
+      season(2024, status: SeasonStatus.closed),
+      season(2026),
+      season(2025, status: SeasonStatus.closed),
+    ]);
+    expect(closed.map((s) => s.year), <int>[2025, 2024]);
+  });
+
   group('dpToPrizePlace', () {
     test('is the gap to the DP of the last prize place', () {
       final value = board(

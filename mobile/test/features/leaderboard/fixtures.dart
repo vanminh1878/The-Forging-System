@@ -1,15 +1,54 @@
 import 'package:hvp_forging/features/leaderboard/domain/leaderboard.dart';
 import 'package:hvp_forging/features/leaderboard/domain/leaderboard_repository.dart';
+import 'package:hvp_forging/features/leaderboard/domain/season_results.dart';
 
 class FakeLeaderboardRepository implements LeaderboardRepository {
-  FakeLeaderboardRepository({this.onBoard});
+  FakeLeaderboardRepository({this.onBoard, this.onSeasons, this.onResults});
 
   Future<YearlyBoard?> Function()? onBoard;
+  Future<List<SeasonSummary>> Function()? onSeasons;
+  Future<SeasonResults> Function(int year)? onResults;
 
   @override
   Future<YearlyBoard?> currentBoard() =>
       onBoard?.call() ?? Future<YearlyBoard?>.value(board());
+
+  @override
+  Future<List<SeasonSummary>> seasons() =>
+      onSeasons?.call() ??
+      Future<List<SeasonSummary>>.value(<SeasonSummary>[season(2026)]);
+
+  @override
+  Future<SeasonResults> results(int year) =>
+      onResults?.call(year) ?? Future<SeasonResults>.value(seasonResults(year));
 }
+
+SeasonSummary season(
+  int year, {
+  SeasonStatus status = SeasonStatus.active,
+  SeasonPrizes prizes = const SeasonPrizes(top1: 'Găng tay Rival'),
+}) =>
+    SeasonSummary(year: year, status: status, prizes: prizes);
+
+SeasonResults seasonResults(
+  int year, {
+  List<SeasonWinner>? items,
+  MyPrize? me,
+}) =>
+    SeasonResults(
+      season: season(year, status: SeasonStatus.closed),
+      items: items ??
+          <SeasonWinner>[
+            SeasonWinner(
+              position: 1,
+              memberId: 'w-$year',
+              fullName: 'Quán Quân $year',
+              dpTotal: 6000,
+              prize: 'Găng tay Rival',
+            ),
+          ],
+      me: me,
+    );
 
 BoardEntry entry(
   int position,

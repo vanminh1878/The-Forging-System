@@ -30,6 +30,9 @@ NotificationTarget? notificationTarget(String eventType) {
   if (eventType.startsWith('CHALLENGE')) {
     return const NotificationTarget(StudentPaths.challenges);
   }
+  if (eventType == 'LEADERBOARD_TOP') {
+    return const NotificationTarget(StudentPaths.leaderboardResults);
+  }
   switch (eventType) {
     case 'SESSION_COMPLETED':
     case 'NEAR_RANK':

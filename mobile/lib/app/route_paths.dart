@@ -50,6 +50,7 @@ abstract final class StudentPaths {
   static const String fighterRecord = '/student/fighter-record';
   static const String streak = '/student/streak';
   static const String leaderboard = '/student/leaderboard';
+  static const String leaderboardResults = '$leaderboard?tab=results';
   static const String challenges = '/student/challenges';
   static const String currentChallenges = '/student/challenges/current';
   static const String notifications = '/student/notifications';

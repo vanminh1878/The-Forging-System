@@ -15,6 +15,7 @@ import '../../../../core/widgets/icon_label.dart';
 import '../../domain/leaderboard.dart';
 import '../../domain/leaderboard_rules.dart';
 import '../providers/leaderboard_providers.dart';
+import 'current_prizes.dart';
 import 'member_row.dart';
 import 'my_place_card.dart';
 
@@ -28,7 +29,10 @@ class BoardView extends ConsumerWidget {
       value: ref.watch(currentBoardProvider),
       onRetry: () => ref.invalidate(currentBoardProvider),
       builder: (context, board) => HvpRefresh(
-        onRefresh: () => ref.refresh(currentBoardProvider.future),
+        onRefresh: () {
+          ref.invalidate(seasonsProvider);
+          return ref.refresh(currentBoardProvider.future);
+        },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
@@ -56,8 +60,10 @@ class BoardView extends ConsumerWidget {
       const SizedBox(height: 12),
       if (board.items.isNotEmpty) ...<Widget>[
         MyPlaceCard(board: board),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
       ],
+      CurrentPrizes(year: board.year),
+      const SizedBox(height: 16),
       if (board.items.isEmpty)
         EmptyState(
           icon: HvpIcons.trophyBold,
