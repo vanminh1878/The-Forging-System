@@ -38,6 +38,8 @@ export const NotificationEvent = {
   RANK_TRIAL_CANCELLED: 'RANK_TRIAL_CANCELLED',
   WELCOME: 'WELCOME',
   BROADCAST: 'BROADCAST',
+  /** Push only: a newer app build is on the store. */
+  APP_UPDATE: 'APP_UPDATE',
   // Staff-facing
   RENEWAL_REQUEST: 'RENEWAL_REQUEST',
   RANK_TRIAL_REQUEST: 'RANK_TRIAL_REQUEST',
@@ -49,6 +51,22 @@ export const NotificationEvent = {
 } as const;
 
 export type NotificationEventType = (typeof NotificationEvent)[keyof typeof NotificationEvent];
+
+/** Picture shown inside the push notification of an event (files in `backend/assets/push`). */
+const PUSH_BANNERS: Partial<Record<string, string>> = {
+  [NotificationEvent.SESSION_CANCELLED]: 'cancelled',
+  [NotificationEvent.RANK_EARNED]: 'rank',
+  [NotificationEvent.ARMORY_READY]: 'gift',
+  [NotificationEvent.BROADCAST]: 'news',
+  [NotificationEvent.APP_UPDATE]: 'update',
+};
+
+/** Undefined when the event has no picture, or the server has no HTTPS address phones could load it from. */
+export function pushBannerUrl(event: string, publicBaseUrl: string): string | undefined {
+  const name = PUSH_BANNERS[event];
+  if (!name || !publicBaseUrl.startsWith('https://')) return undefined;
+  return `${publicBaseUrl.replace(/\/+$/, '')}/static/push/${name}.png`;
+}
 
 export interface TemplateDefinition {
   event: string;

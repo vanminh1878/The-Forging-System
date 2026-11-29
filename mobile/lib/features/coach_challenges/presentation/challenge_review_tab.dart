@@ -63,8 +63,6 @@ class _ChallengeReviewTabState extends ConsumerState<ChallengeReviewTab> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text('Duyệt Challenge', style: context.txt.titleL),
-                const SizedBox(height: 4),
                 Text(
                   'Tìm, lọc participation; duyệt bằng chứng hợp lệ để phát thưởng.',
                   style: context.txt.bodySmall,

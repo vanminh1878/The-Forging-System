@@ -6,6 +6,7 @@ import '../../core/widgets/coming_soon_page.dart';
 import '../../features/auth/domain/auth_user.dart';
 import '../../features/branch_admin/presentation/screens/admin_settings_page.dart';
 import '../../features/audit_logs/presentation/audit_logs_screen.dart';
+import '../../features/settings/presentation/app_version_settings_screen.dart';
 import '../../features/settings/presentation/config_history_screen.dart';
 import '../../features/admin_points/presentation/admin_points_adjustment_screen.dart';
 import '../../features/settings/presentation/rank_configuration_screen.dart';
@@ -74,7 +75,9 @@ List<RouteBase> adminRoutes() => <RouteBase>[
             icon: HvpIcons.megaphone,
             activeIcon: HvpIcons.megaphoneFill,
             builder: (_) => const NotificationsScreen(
-                enableTargets: false, enableIndividualRead: false),
+                enableTargets: false,
+                enableIndividualRead: false,
+                embedded: true),
           ),
           ShellTab(
             path: AdminPaths.settings,
@@ -103,6 +106,10 @@ List<RouteBase> adminRoutes() => <RouteBase>[
       GoRoute(
         path: AdminPaths.branches,
         builder: (context, state) => const BranchListScreen(),
+      ),
+      GoRoute(
+        path: AdminPaths.appVersion,
+        builder: (context, state) => const AppVersionSettingsScreen(),
       ),
       GoRoute(
         path: AdminPaths.configHistory,

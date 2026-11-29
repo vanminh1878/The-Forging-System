@@ -48,6 +48,7 @@ Repo > Settings > Secrets and variables > Actions.
 | Secret | `ANDROID_KEY_ALIAS` | `keyAlias` trong `key.properties` |
 | Secret | `ANDROID_KEY_PASSWORD` | `keyPassword` trong `key.properties` |
 | Secret | `PLAY_SERVICE_ACCOUNT_JSON` | Toàn bộ nội dung file JSON ở bước 2 |
+| Secret (tuỳ chọn) | `GOOGLE_SERVICES_JSON` | Nội dung `google-services.json` để bật thông báo đẩy, xem [FIREBASE_PUSH.md](FIREBASE_PUSH.md) |
 | Variable | `API_BASE_URL`, `TENANT_CODE` | Đã có (dùng chung với iOS) |
 
 ### 4. Chạy thử

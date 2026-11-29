@@ -17,6 +17,33 @@ class SettingUiMetadata {
 }
 
 const _m = <String, SettingUiMetadata>{
+  'app.android_latest_build': SettingUiMetadata(
+      title: 'Android: bản mới nhất',
+      description:
+          'Số build đã lên Google Play. Tăng số này sẽ gửi thông báo đẩy đến mọi máy Android. 0 = tắt.',
+      min: 0),
+  'app.android_min_build': SettingUiMetadata(
+      title: 'Android: bản tối thiểu',
+      description:
+          'Máy có bản cũ hơn bắt buộc phải cập nhật mới dùng được. Không lớn hơn bản mới nhất. 0 = tắt.',
+      min: 0),
+  'app.android_store_url': SettingUiMetadata(
+      title: 'Android: link cửa hàng',
+      description: 'Trang mở ra khi bấm "Cập nhật ngay" trên Android.'),
+  'app.ios_latest_build': SettingUiMetadata(
+      title: 'iOS: bản mới nhất',
+      description:
+          'Số build đã lên App Store / TestFlight. Tăng số này sẽ gửi thông báo đẩy đến máy iOS. 0 = tắt.',
+      min: 0),
+  'app.ios_min_build': SettingUiMetadata(
+      title: 'iOS: bản tối thiểu',
+      description:
+          'Máy có bản cũ hơn bắt buộc phải cập nhật mới dùng được. Không lớn hơn bản mới nhất. 0 = tắt.',
+      min: 0),
+  'app.ios_store_url': SettingUiMetadata(
+      title: 'iOS: link cửa hàng',
+      description:
+          'Link App Store hoặc TestFlight. Để trống thì máy iOS không được nhắc cập nhật.'),
   'points.dp_monthly_cap': SettingUiMetadata(
       title: 'Hạn mức DP mỗi tháng',
       description: 'DP tối đa từ các hoạt động thường trong một tháng.',
@@ -158,6 +185,13 @@ SettingUiMetadata settingUi(AdminSetting setting) =>
     SettingUiMetadata(title: setting.key, description: setting.description);
 
 const groupUi = <String, ({String title, String description, String? warning})>{
+  'NOTIFICATION': (
+    title: 'Phiên bản ứng dụng',
+    description:
+        'Sau khi bản mới đã tải được trên cửa hàng, nhập số build vào đây để nhắc người dùng cập nhật.',
+    warning:
+        'Chỉ tăng "bản tối thiểu" khi bản mới chắc chắn đã có trên cửa hàng.'
+  ),
   'POINTS': (
     title: 'Điểm & hạng',
     description: 'Thiết lập hạn mức, quy đổi và phần thưởng DP/Marks.',

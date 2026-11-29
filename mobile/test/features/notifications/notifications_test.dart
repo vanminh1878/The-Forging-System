@@ -104,6 +104,32 @@ int _dots(WidgetTester tester) =>
     find.byKey(const ValueKey<String>('unread-dot')).evaluate().length;
 
 void main() {
+  testWidgets(
+      'as a shell tab the inbox draws no header of its own and still reads all',
+      (tester) async {
+    final repo = FakeNotifications(<List<AppNotification>>[
+      <AppNotification>[_n('a')]
+    ], unread: 1);
+    await pumpHvp(
+        tester,
+        const Scaffold(
+            body: NotificationsScreen(
+                enableTargets: false,
+                enableIndividualRead: false,
+                embedded: true)),
+        overrides: [
+          currentUserIdProvider.overrideWithValue('admin'),
+          notificationRepositoryProvider.overrideWithValue(repo),
+        ]);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AppBar), findsNothing);
+    await tester.tap(find.text('Đọc tất cả'));
+    await tester.pumpAndSettle();
+    expect(repo.readAllCalls, 1);
+    expect(find.text('Đọc tất cả'), findsNothing);
+  });
+
   test(
       'NTF-02 repository reads the inbox, the unread count, the total and whether another page follows',
       () async {

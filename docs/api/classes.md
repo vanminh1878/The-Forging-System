@@ -166,6 +166,28 @@ Ghi danh học viên vào lớp. Quyền: **FD** (lễ tân + admin). Trả 201.
 - Học viên đã rời lớp (ENDED) có thể ghi danh lại.
 - Ghi audit `ROSTER_UPDATED`.
 
+## POST `/admin/classes/:id/enrollments/bulk`
+
+Ghi danh nhiều học viên một lần, từ hôm nay. Quyền: **FD** (lễ tân + admin). Trả 200.
+
+| Field       | Kiểu   | Bắt buộc | Ghi chú                                 |
+| ----------- | ------ | -------- | --------------------------------------- |
+| `memberIds` | uuid[] | có       | 1–50 phần tử, không trùng nhau          |
+
+```json
+{
+  "data": {
+    "added": [{ "memberId": "a1...", "enrollmentId": "e1..." }],
+    "failed": [{ "memberId": "b2...", "code": "ALREADY_ENROLLED", "message": "Học viên đã có trong lớp này" }]
+  }
+}
+```
+
+- Người không vào được (`NOT_FOUND`, `MEMBER_INACTIVE`, `ALREADY_ENROLLED`) nằm trong `failed`, những người còn lại vẫn được thêm.
+- Nếu số người **vào được** nhiều hơn số chỗ còn lại: trả `409 CLASS_FULL` ("Lớp chỉ còn N chỗ" / "Lớp đã đủ sĩ số") và **không thêm ai**.
+- `404 NOT_FOUND` (lớp), `422 CLASS_INACTIVE`, `400 VALIDATION_ERROR`, `403 FORBIDDEN` như API ghi danh một người.
+- Mỗi người được thêm ghi một audit `ROSTER_UPDATED`. Gửi lại cùng danh sách không tạo thêm ghi danh (`ALREADY_ENROLLED`).
+
 ## DELETE `/admin/classes/:id/enrollments/:memberId`
 
 Cho học viên rời lớp. Quyền: **FD**. Không xoá cứng: enrollment chuyển `ENDED`, `endDate` = hôm nay.

@@ -1,4 +1,11 @@
-import { badRequest, conflict, forbidden, notFound, unprocessable } from '../../common/errors/app-error';
+import {
+  AppError,
+  badRequest,
+  conflict,
+  forbidden,
+  notFound,
+  unprocessable,
+} from '../../common/errors/app-error';
 import { DomainEvents, eventBus } from '../../common/events/event-bus';
 import { clock } from '../../common/utils/clock';
 import { env } from '../../config/env';
@@ -21,6 +28,12 @@ export interface EnrollInput {
   endDate?: string | null;
   membershipId?: string | null;
   by: string;
+}
+
+export interface BulkEnrollResult {
+  added: { memberId: string; enrollmentId: string }[];
+  /** Members left out, each with the code and message a single enrolment would answer. */
+  failed: { memberId: string; code: string; message: string }[];
 }
 
 export interface Actor {
@@ -191,28 +204,19 @@ export class ClassService {
   }
 
   async enroll(input: EnrollInput): Promise<{ enrollmentId: string }> {
-    // Lock the class row so two concurrent enrollments cannot both take the last seat.
-    const cls = await this.repo.findById(input.classId, true);
-    if (!cls) throw notFound('Lớp học');
-    if (!cls.isActive) throw unprocessable('Lớp học đã ngừng hoạt động', 'CLASS_INACTIVE');
-    const member = await this.repo.memberState(input.memberId);
-    if (!member) throw notFound('Học viên');
-    if (member.status === 'INACTIVE' || member.merged) {
-      throw unprocessable('Tài khoản học viên không còn hoạt động', 'MEMBER_INACTIVE');
-    }
+    const cls = await this.lockOpenClass(input.classId);
+    await this.assertCanJoin(input.memberId);
     const startDate = input.startDate ?? localDate(clock.now());
     const endDate = input.endDate ?? null;
     if (endDate && endDate < startDate) throw badRequest('Ngày kết thúc phải sau ngày bắt đầu');
     if (input.membershipId && !(await this.repo.membershipBelongsTo(input.membershipId, input.memberId))) {
       throw badRequest('Gói tập không thuộc học viên này', undefined, 'MEMBERSHIP_NOT_FOUND');
     }
-    if (await this.repo.hasActiveEnrollment(input.classId, input.memberId)) {
-      throw conflict('Học viên đã có trong lớp này', 'ALREADY_ENROLLED');
-    }
+    await this.assertNotEnrolled(input.classId, input.memberId);
     if (cls.capacity !== null && (await this.repo.countActive(input.classId)) >= cls.capacity) {
       throw conflict('Lớp đã đủ sĩ số', 'CLASS_FULL');
     }
-    const enrollmentId = await this.repo.insertEnrollment({
+    const enrollmentId = await this.addToRoster({
       classId: input.classId,
       memberId: input.memberId,
       membershipId: input.membershipId ?? null,
@@ -220,14 +224,88 @@ export class ClassService {
       endDate,
       by: input.by,
     });
+    return { enrollmentId };
+  }
+
+  /**
+   * Enrols several members from today. A member who cannot join is reported and skipped; when the ones who can
+   * are more than the seats left, nobody is added (the caller must choose who gets the seats).
+   */
+  async enrollMany(input: { classId: string; memberIds: string[]; by: string }): Promise<BulkEnrollResult> {
+    const cls = await this.lockOpenClass(input.classId);
+    const eligible: string[] = [];
+    const failed: BulkEnrollResult['failed'] = [];
+    for (const memberId of input.memberIds) {
+      try {
+        await this.assertCanJoin(memberId);
+        await this.assertNotEnrolled(input.classId, memberId);
+        eligible.push(memberId);
+      } catch (err) {
+        if (!(err instanceof AppError)) throw err;
+        failed.push({ memberId, code: err.code, message: err.message });
+      }
+    }
+    if (cls.capacity !== null) {
+      const seats = Math.max(cls.capacity - (await this.repo.countActive(input.classId)), 0);
+      if (eligible.length > seats) {
+        throw conflict(seats === 0 ? 'Lớp đã đủ sĩ số' : `Lớp chỉ còn ${seats} chỗ`, 'CLASS_FULL');
+      }
+    }
+    const startDate = localDate(clock.now());
+    const added: BulkEnrollResult['added'] = [];
+    for (const memberId of eligible) {
+      const enrollmentId = await this.addToRoster({
+        classId: input.classId,
+        memberId,
+        membershipId: null,
+        startDate,
+        endDate: null,
+        by: input.by,
+      });
+      added.push({ memberId, enrollmentId });
+    }
+    return { added, failed };
+  }
+
+  /** Locks the class row so two concurrent enrollments cannot both take the last seat. */
+  private async lockOpenClass(classId: string): Promise<ClassRow> {
+    const cls = await this.repo.findById(classId, true);
+    if (!cls) throw notFound('Lớp học');
+    if (!cls.isActive) throw unprocessable('Lớp học đã ngừng hoạt động', 'CLASS_INACTIVE');
+    return cls;
+  }
+
+  private async assertCanJoin(memberId: string): Promise<void> {
+    const member = await this.repo.memberState(memberId);
+    if (!member) throw notFound('Học viên');
+    if (member.status === 'INACTIVE' || member.merged) {
+      throw unprocessable('Tài khoản học viên không còn hoạt động', 'MEMBER_INACTIVE');
+    }
+  }
+
+  private async assertNotEnrolled(classId: string, memberId: string): Promise<void> {
+    if (await this.repo.hasActiveEnrollment(classId, memberId)) {
+      throw conflict('Học viên đã có trong lớp này', 'ALREADY_ENROLLED');
+    }
+  }
+
+  private async addToRoster(i: {
+    classId: string;
+    memberId: string;
+    membershipId: string | null;
+    startDate: string;
+    endDate: string | null;
+    by: string;
+  }): Promise<string> {
+    const enrollmentId = await this.repo.insertEnrollment(i);
     await this.audit.record({
-      actorId: input.by,
+      actorId: i.by,
       action: 'ROSTER_UPDATED',
       entityType: 'CLASS',
-      entityId: input.classId,
-      after: { op: 'ENROLL', memberId: input.memberId, enrollmentId, startDate, endDate },
+      entityId: i.classId,
+      after: { op: 'ENROLL', memberId: i.memberId, enrollmentId, startDate: i.startDate, endDate: i.endDate },
     });
-    return { enrollmentId };
+    return enrollmentId;
   }
 
   async unenroll(classId: string, memberId: string, by: string, reason?: string): Promise<void> {

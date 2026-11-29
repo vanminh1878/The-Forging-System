@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:confetti/confetti.dart';
 
 import '../../../app/route_paths.dart';
 import '../../../core/design/hvp_context.dart';
@@ -12,12 +11,13 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/evidence_photo_picker.dart';
+import '../../../core/widgets/hvp_app_bar.dart';
 import '../../../core/widgets/hvp_bottom_sheet.dart';
 import '../../../core/widgets/hvp_button.dart';
 import '../../../core/widgets/hvp_card.dart';
 import '../../../core/widgets/icon_label.dart';
 import '../../../core/widgets/inline_banner.dart';
-import '../../../core/widgets/confetti_burst.dart';
+import '../../../core/widgets/fireworks.dart';
 import '../domain/current_challenge.dart';
 import '../../auth/presentation/providers/auth_controller.dart';
 import 'current_challenge_providers.dart';
@@ -34,8 +34,7 @@ class CurrentChallengesScreen extends ConsumerStatefulWidget {
 
 class _CurrentChallengesScreenState
     extends ConsumerState<CurrentChallengesScreen> {
-  late final ConfettiController _confetti =
-      ConfettiController(duration: const Duration(seconds: 2));
+  bool _celebrating = false;
 
   @override
   void initState() {
@@ -45,12 +44,6 @@ class _CurrentChallengesScreenState
       final items = next.valueOrNull;
       if (items != null) _showReward(items);
     });
-  }
-
-  @override
-  void dispose() {
-    _confetti.dispose();
-    super.dispose();
   }
 
   Future<void> _showReward(List<CurrentChallenge> items) async {
@@ -66,7 +59,7 @@ class _CurrentChallengesScreenState
     await prefs.setBool(key, true);
     if (!mounted) return;
     Haptics.medium();
-    _confetti.play();
+    setState(() => _celebrating = true);
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
@@ -87,7 +80,8 @@ class _CurrentChallengesScreenState
   Widget build(BuildContext context) {
     final challenges = ref.watch(currentChallengesProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Thử thách của tôi')),
+      appBar:
+          const HvpAppBar(title: 'Thử thách của tôi', titleIcon: HvpIcons.flag),
       body: Stack(children: <Widget>[
         AsyncBody<List<CurrentChallenge>>(
           value: challenges,
@@ -101,8 +95,6 @@ class _CurrentChallengesScreenState
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
               children: <Widget>[
-                Text('THỬ THÁCH CỦA TÔI', style: context.txt.titleL),
-                const SizedBox(height: 4),
                 Text('Theo dõi mục tiêu, thời hạn và phần thưởng của bạn.',
                     style: context.txt.bodySmall),
                 const SizedBox(height: 16),
@@ -127,7 +119,8 @@ class _CurrentChallengesScreenState
             ),
           ),
         ),
-        IgnorePointer(child: ConfettiBurst(controller: _confetti))
+        if (_celebrating)
+          Fireworks(onCompleted: () => setState(() => _celebrating = false))
       ]),
     );
   }

@@ -1,8 +1,11 @@
 import type { PoolClient } from 'pg';
 import { badRequest } from '../../common/errors/app-error';
+import { DomainEvents, eventBus } from '../../common/events/event-bus';
 import { db } from '../../db/database';
 import { sql } from '../../db/sql';
+import type { ConfigChangedEvent } from '../../shared/events';
 import type { AuditService } from '../audit/audit.service';
+import { appBuildKeyPair, checkBuildPair } from './app-version.rules';
 import { CONFIG_BY_KEY, CONFIG_CATALOG } from './settings.catalog';
 import type { ConfigDefinition } from './settings.catalog';
 
@@ -82,6 +85,7 @@ export class SettingsService {
       [key],
     );
     if (JSON.stringify(before?.value) === JSON.stringify(value)) return;
+    await this.checkAppBuild(key, value);
     await sql.exec(
       `INSERT INTO system_configs (tenant_id, key, config_group, value, value_type, description, updated_by)
        VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7)
@@ -99,6 +103,18 @@ export class SettingsService {
       reason,
     });
     cache.delete(db.current());
+    const previous = before ? before.value : def.defaultValue;
+    const changed: ConfigChangedEvent = { key, before: previous, after: value };
+    await eventBus.emit(DomainEvents.CONFIG_CHANGED, changed);
+  }
+
+  /** The oldest allowed build can never be newer than the newest one: that would lock every phone out. */
+  private async checkAppBuild(key: string, value: unknown): Promise<void> {
+    const pair = appBuildKeyPair(key);
+    if (!pair) return;
+    const latest = key === pair.latest ? Number(value) : await this.getNumber(pair.latest);
+    const min = key === pair.min ? Number(value) : await this.getNumber(pair.min);
+    checkBuildPair(latest, min);
   }
 
   async rollback(key: string, auditId: number, actorId: string, reason: string): Promise<void> {
@@ -144,6 +160,11 @@ export class SettingsService {
       }
       case 'BOOL':
         if (typeof value !== 'boolean') throw badRequest(`"${def.key}" must be a boolean`);
+        break;
+      case 'TEXT':
+        if (typeof value !== 'string' || value.length > 500) {
+          throw badRequest(`"${def.key}" must be a text of at most 500 characters`);
+        }
         break;
       default:
         break;

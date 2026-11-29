@@ -5,6 +5,11 @@ name: iOS TestFlight
 # Actions > Secrets):
 #   ASC_ISSUER_ID, ASC_KEY_ID, ASC_PRIVATE_KEY  - App Store Connect API key (.p8 contents)
 #   IOS_CERT_PRIVATE_KEY                         - RSA key used to create the distribution cert
+# Optional secret for push notifications:
+#   GOOGLE_SERVICE_INFO_PLIST            - ios GoogleService-Info.plist (full file contents)
+# Push is switched on only when that secret exists AND the App Store provisioning profile has the
+# Push Notifications capability; otherwise the build still ships, with a warning and push off.
+# See docs/release/FIREBASE_PUSH.md.
 # The API URL for the test build comes from the repo variable API_BASE_URL (staging server).
 on:
   workflow_dispatch:
@@ -13,6 +18,9 @@ env:
   BUNDLE_ID: vn.hvp.hvpForging
   API_BASE_URL: ${{ vars.API_BASE_URL }}
   TENANT_CODE: ${{ vars.TENANT_CODE }}
+  # CocoaPods only: Firebase (as Swift packages) next to ML Kit of mobile_scanner (a pod) would link
+  # Google's shared libraries twice.
+  FLUTTER_SWIFT_PACKAGE_MANAGER: "false"
 
 jobs:
   testflight:
@@ -39,6 +47,48 @@ jobs:
           keychain add-certificates
           cd mobile
           xcode-project use-profiles
+
+      - name: Set up push notifications (optional)
+        working-directory: mobile/ios
+        env:
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: |
+          if [ -z "$GOOGLE_SERVICE_INFO_PLIST" ]; then
+            echo "::warning::No GOOGLE_SERVICE_INFO_PLIST secret: this build has push notifications off"
+            exit 0
+          fi
+          printf '%s' "$GOOGLE_SERVICE_INFO_PLIST" > Runner/GoogleService-Info.plist
+          plutil -lint Runner/GoogleService-Info.plist
+          app_id=$(/usr/libexec/PlistBuddy -c 'Print :BUNDLE_ID' Runner/GoogleService-Info.plist)
+          if [ "$app_id" != "$BUNDLE_ID" ]; then
+            echo "::error::GoogleService-Info.plist belongs to '$app_id', expected '$BUNDLE_ID'"
+            exit 1
+          fi
+
+          # Asking for the entitlement with a profile that lacks it fails the archive, so look first.
+          matching=0
+          without_push=0
+          decoded="$RUNNER_TEMP/profile.plist"
+          while IFS= read -r -d '' profile; do
+            security cms -D -i "$profile" > "$decoded" 2>/dev/null || continue
+            owner=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$decoded" 2>/dev/null || true)
+            case "$owner" in
+              *".$BUNDLE_ID") ;;
+              *) continue ;;
+            esac
+            matching=$((matching + 1))
+            /usr/libexec/PlistBuddy -c 'Print :Entitlements:aps-environment' "$decoded" >/dev/null 2>&1 \
+              || without_push=$((without_push + 1))
+          done < <(find "$HOME/Library/MobileDevice/Provisioning Profiles" \
+                        "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
+                        -name '*.mobileprovision' -print0 2>/dev/null)
+
+          if [ "$matching" -gt 0 ] && [ "$without_push" -eq 0 ]; then
+            echo 'CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements' > Flutter/Push.xcconfig
+            echo "Push notifications: on"
+          else
+            echo "::warning::Push notifications stay off: $without_push of $matching provisioning profile(s) for $BUNDLE_ID lack Push Notifications. Enable it on the App ID, delete the old profile in Apple Developer > Profiles, then run again."
+          fi
 
       - name: Build signed .ipa
         working-directory: mobile
@@ -67,3 +117,8 @@ jobs:
           xcrun altool --upload-app --type ios \
             --file mobile/build/ios/ipa/*.ipa \
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+
+      # Runs even when an earlier step failed.
+      - name: Remove Firebase config
+        if: always()
+        run: rm -f mobile/ios/Runner/GoogleService-Info.plist mobile/ios/Flutter/Push.xcconfig

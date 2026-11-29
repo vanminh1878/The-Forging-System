@@ -87,3 +87,10 @@ export interface SessionRescheduledEvent {
   startsAt: string;
   rescheduledBy: string;
 }
+
+/** An admin changed a setting. `before` is the value that applied until now (the default when never set). */
+export interface ConfigChangedEvent {
+  key: string;
+  before: unknown;
+  after: unknown;
+}

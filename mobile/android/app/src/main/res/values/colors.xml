@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#FFFFFF</color>
+    <!-- Brand yellow behind the status bar icon of push notifications. -->
+    <color name="notification_accent">#F5C21B</color>
+</resources>

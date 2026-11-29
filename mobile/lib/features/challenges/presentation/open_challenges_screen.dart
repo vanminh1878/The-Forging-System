@@ -8,6 +8,7 @@ import '../../../core/design/hvp_icons.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/hvp_app_bar.dart';
 import '../../../core/widgets/hvp_card.dart';
 import '../../../core/widgets/hvp_button.dart';
 import '../../../core/widgets/hvp_bottom_sheet.dart';
@@ -37,8 +38,9 @@ class _OpenChallengesScreenState extends ConsumerState<OpenChallengesScreen> {
     final challenges = ref.watch(openChallengesProvider(query));
     final joining = ref.watch(joinChallengeActionProvider);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Thử thách'),
+      appBar: HvpAppBar(
+        title: 'Thử thách',
+        titleIcon: HvpIcons.flag,
         actions: <Widget>[
           IconButton(
             tooltip: 'Thử thách của tôi',
@@ -54,8 +56,6 @@ class _OpenChallengesScreenState extends ConsumerState<OpenChallengesScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text('THỬ THÁCH', style: context.txt.titleL),
-                const SizedBox(height: 4),
                 Text(
                   'Hoàn thành mục tiêu và nhận phần thưởng.',
                   style: context.txt.bodySmall,

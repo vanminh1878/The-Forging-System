@@ -1,3 +1,4 @@
+import path from 'node:path';
 import cors from 'cors';
 import express from 'express';
 import type { Express } from 'express';
@@ -32,6 +33,9 @@ export function createApp(overrides: ContainerOverrides = {}): AppBundle {
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok', time: new Date().toISOString() });
   });
+
+  // Pictures shipped with the server (push notification banners); `assets/` sits next to `src/` and `dist/`.
+  app.use('/static', express.static(path.resolve(__dirname, '../assets'), { index: false, maxAge: '7d' }));
 
   if (container.storage instanceof LocalDiskStorage) {
     app.use('/files', express.static(container.storage.root, { fallthrough: false, index: false, maxAge: '7d' }));

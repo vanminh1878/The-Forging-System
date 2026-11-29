@@ -1,11 +1,19 @@
 import { db } from '../../db/database';
 import { logger } from '../../common/utils/logger';
+import { env } from '../../config/env';
 import { badRequest, notFound } from '../../common/errors/app-error';
 import { Role } from '../../shared/roles';
 import type { AuditService } from '../audit/audit.service';
 import type { NotificationRepository } from './notification.repository';
-import { fillTemplate, TEMPLATE_BY_EVENT } from './notification.events';
+import { fillTemplate, NotificationEvent, pushBannerUrl, TEMPLATE_BY_EVENT } from './notification.events';
 import type { PushProvider } from './push.provider';
+
+/** Who reads each staff inbox: the same grouping as [NotificationService.inboxRoles]. */
+const STAFF_ROLE_CODES: Record<'ADMIN' | 'COACH' | 'RECEPTIONIST', string[]> = {
+  ADMIN: [Role.ADMIN, Role.SUPER_ADMIN],
+  COACH: [Role.COACH, Role.HEAD_COACH],
+  RECEPTIONIST: [Role.RECEPTIONIST],
+};
 
 export interface NotifyInput {
   userId: string;
@@ -71,8 +79,34 @@ export class NotificationService implements NotifierPort {
     });
   }
 
+  /** Writes to the shared inbox of a staff role and, after commit, pushes it to the phones of that role. */
   async notifyStaff(toRole: 'ADMIN' | 'COACH' | 'RECEPTIONIST', event: string, title: string, body: string): Promise<void> {
     await this.repo.insertStaff(toRole, event, title, body);
+    const tokens = await this.repo.tokensForRoles(STAFF_ROLE_CODES[toRole]);
+    if (tokens.length === 0) return;
+    db.afterCommit(() =>
+      this.deliverPush(
+        tokens.map((t) => t.token),
+        { event, title, body },
+      ),
+    );
+  }
+
+  /** Push only (no inbox row): a newer app build is on the store of [platform]. */
+  async announceAppUpdate(platform: 'ANDROID' | 'IOS'): Promise<void> {
+    const tokens = await this.repo.tokensForPlatform(platform);
+    if (tokens.length === 0) return;
+    const message = {
+      event: NotificationEvent.APP_UPDATE,
+      title: 'ĐÃ CÓ BẢN MỚI',
+      body: 'Cập nhật HVP Boxing để dùng tính năng và bản sửa lỗi mới nhất.',
+    };
+    db.afterCommit(() =>
+      this.deliverPush(
+        tokens.map((t) => t.token),
+        message,
+      ),
+    );
   }
 
   // ---------- reads ----------
@@ -163,9 +197,18 @@ export class NotificationService implements NotifierPort {
   // ---------- internals ----------
 
   /** Runs after commit, outside the request transaction: failures never roll back business data. */
-  private async deliverPush(tokens: string[], msg: { event: string; title: string; body: string }, notificationId: string): Promise<void> {
+  private async deliverPush(
+    tokens: string[],
+    msg: { event: string; title: string; body: string },
+    notificationId?: string,
+  ): Promise<void> {
     try {
-      const result = await this.push.send(tokens, { title: msg.title, body: msg.body, data: { event: msg.event, notificationId } });
+      const result = await this.push.send(tokens, {
+        title: msg.title,
+        body: msg.body,
+        data: notificationId ? { event: msg.event, notificationId } : { event: msg.event },
+        imageUrl: pushBannerUrl(msg.event, env.PUBLIC_BASE_URL),
+      });
       if (result.invalidTokens.length > 0) {
         logger.info({ count: result.invalidTokens.length }, 'push: invalid device tokens detected');
       }

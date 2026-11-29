@@ -25,7 +25,12 @@ class NotificationsScreen extends ConsumerWidget {
     super.key,
     this.enableTargets = true,
     this.enableIndividualRead = true,
+    this.embedded = false,
   });
+
+  /// True when shown as a shell tab: the shell already draws the header, so this screen has none and
+  /// "read all" sits above the list.
+  final bool embedded;
 
   /// Staff inbox events may not have a member-facing destination. They remain
   /// readable, but do not redirect a staff member into the student route tree.
@@ -54,79 +59,97 @@ class NotificationsScreen extends ConsumerWidget {
       }
     }
 
+    final readAllButton = unread > 0
+        ? TextButton.icon(
+            onPressed: readAll,
+            icon: const Icon(HvpIcons.checks, size: 18),
+            label: const Text('Đọc tất cả'))
+        : null;
+
+    final body = AsyncBody<NotificationsState>(
+      value: inbox,
+      onRetry: () => ref.invalidate(notificationsProvider),
+      builder: (context, state) => HvpRefresh(
+        onRefresh: () async {
+          ref.invalidate(notificationsProvider);
+          await ref.read(notificationsProvider.future);
+        },
+        child: state.items.isEmpty
+            ? ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: const <Widget>[
+                  EmptyState(
+                    icon: HvpIcons.bell,
+                    title: 'Chưa có thông báo',
+                    message:
+                        'Thông báo về buổi tập, hạng và chuỗi tập của bạn sẽ hiện ở đây.',
+                  ),
+                ],
+              )
+            : ListView.builder(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(
+                    16, 12, 16, HvpLayout.navClearance),
+                itemCount: state.items.length + (state.hasMore ? 1 : 0),
+                itemBuilder: (context, index) {
+                  if (index == state.items.length) {
+                    return _LoadMoreFooter(
+                        state: state, onMore: notifier.loadMore);
+                  }
+                  final item = state.items[index];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _NotificationTile(
+                      item: item,
+                      onTap: () async {
+                        final marked = enableIndividualRead
+                            ? await notifier.markRead(item.id)
+                            : true;
+                        if (!context.mounted) return;
+                        if (enableIndividualRead && !marked) {
+                          HvpToast.show(context,
+                              'Không đánh dấu đã đọc được. Vui lòng thử lại.',
+                              type: ToastType.error);
+                        }
+                        if (!enableTargets) return;
+                        // The learner came for the screen: go there even when marking it read failed.
+                        final target = notificationTarget(item.eventType);
+                        if (target == null) return;
+                        if (target.isTab) {
+                          context.go(target.path);
+                        } else {
+                          await context.push<void>(target.path);
+                        }
+                      },
+                    ),
+                  );
+                },
+              ),
+      ),
+    );
+
+    if (embedded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (readAllButton != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: readAllButton),
+            ),
+          Expanded(child: body),
+        ],
+      );
+    }
     return Scaffold(
       appBar: HvpAppBar(
         title: 'Thông báo',
         titleIcon: HvpIcons.bellFill,
-        actions: <Widget>[
-          if (unread > 0)
-            TextButton.icon(
-                onPressed: readAll,
-                icon: const Icon(HvpIcons.checks, size: 18),
-                label: const Text('Đọc tất cả')),
-        ],
+        actions: <Widget>[if (readAllButton != null) readAllButton],
       ),
-      body: AsyncBody<NotificationsState>(
-        value: inbox,
-        onRetry: () => ref.invalidate(notificationsProvider),
-        builder: (context, state) => HvpRefresh(
-          onRefresh: () async {
-            ref.invalidate(notificationsProvider);
-            await ref.read(notificationsProvider.future);
-          },
-          child: state.items.isEmpty
-              ? ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  children: const <Widget>[
-                    EmptyState(
-                      icon: HvpIcons.bell,
-                      title: 'Chưa có thông báo',
-                      message:
-                          'Thông báo về buổi tập, hạng và chuỗi tập của bạn sẽ hiện ở đây.',
-                    ),
-                  ],
-                )
-              : ListView.builder(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(
-                      16, 12, 16, HvpLayout.navClearance),
-                  itemCount: state.items.length + (state.hasMore ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (index == state.items.length) {
-                      return _LoadMoreFooter(
-                          state: state, onMore: notifier.loadMore);
-                    }
-                    final item = state.items[index];
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: _NotificationTile(
-                        item: item,
-                        onTap: () async {
-                          final marked = enableIndividualRead
-                              ? await notifier.markRead(item.id)
-                              : true;
-                          if (!context.mounted) return;
-                          if (enableIndividualRead && !marked) {
-                            HvpToast.show(context,
-                                'Không đánh dấu đã đọc được. Vui lòng thử lại.',
-                                type: ToastType.error);
-                          }
-                          if (!enableTargets) return;
-                          // The learner came for the screen: go there even when marking it read failed.
-                          final target = notificationTarget(item.eventType);
-                          if (target == null) return;
-                          if (target.isTab) {
-                            context.go(target.path);
-                          } else {
-                            await context.push<void>(target.path);
-                          }
-                        },
-                      ),
-                    );
-                  },
-                ),
-        ),
-      ),
+      body: body,
     );
   }
 }

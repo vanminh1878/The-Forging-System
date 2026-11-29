@@ -86,6 +86,14 @@ export const CONFIG_CATALOG: ConfigDefinition[] = [
   def('checkin.closes_after_minutes', 'CHECKIN', 'INT', 30, 'Check-in stays open this many minutes after a session starts', { min: 0 }),
   def('checkin.geofence_enabled', 'CHECKIN', 'BOOL', false, 'Reject check-ins made outside the branch geofence'),
 
+  // ---- App releases (group NOTIFICATION: raising a "latest" build notifies the phones) ----
+  def('app.android_latest_build', 'NOTIFICATION', 'INT', 0, 'Newest Android build on the store; older apps are asked to update (0 = off)', { min: 0 }),
+  def('app.android_min_build', 'NOTIFICATION', 'INT', 0, 'Oldest Android build still allowed; older apps must update (0 = off)', { min: 0 }),
+  def('app.android_store_url', 'NOTIFICATION', 'TEXT', 'https://play.google.com/store/apps/details?id=vn.hvp.hvp_forging', 'Page the Android update button opens'),
+  def('app.ios_latest_build', 'NOTIFICATION', 'INT', 0, 'Newest iOS build on the store; older apps are asked to update (0 = off)', { min: 0 }),
+  def('app.ios_min_build', 'NOTIFICATION', 'INT', 0, 'Oldest iOS build still allowed; older apps must update (0 = off)', { min: 0 }),
+  def('app.ios_store_url', 'NOTIFICATION', 'TEXT', '', 'Page the iOS update button opens (App Store or TestFlight link)'),
+
   // ---- Security ----
   def('security.password_min_length', 'SECURITY', 'INT', 8, 'Minimum password length', { min: 6 }),
   def('security.pin_ttl_minutes', 'SECURITY', 'INT', 5, 'Password reset PIN lifetime', { min: 1 }),

@@ -48,6 +48,20 @@ ClassDetail classDetailFromJson(JsonMap j) => ClassDetail(
           .toList(growable: false),
     );
 
+BulkEnrolResult bulkEnrolResultFromJson(JsonMap j) => BulkEnrolResult(
+      addedIds: asList(j['added'])
+          .map((e) => str(asMap(e), 'memberId'))
+          .toList(growable: false),
+      failed: asList(j['failed'])
+          .map((e) => asMap(e))
+          .map((f) => EnrolFailure(
+                memberId: str(f, 'memberId'),
+                code: str(f, 'code'),
+                message: str(f, 'message'),
+              ))
+          .toList(growable: false),
+    );
+
 ClassSession classSessionFromJson(JsonMap j) => ClassSession(
       id: str(j, 'id'),
       title: str(j, 'title'),

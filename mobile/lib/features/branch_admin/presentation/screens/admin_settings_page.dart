@@ -197,6 +197,26 @@ class _ConfigTab extends StatelessWidget {
         if (tab.label == 'Khác') ...<Widget>[
           const SizedBox(height: 12),
           HvpCard(
+            onTap: () => context.push(AdminPaths.appVersion),
+            child: Row(children: <Widget>[
+              Icon(HvpIcons.arrowUp, color: context.hvp.gold),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text('Phiên bản ứng dụng', style: context.txt.titleS),
+                    const SizedBox(height: 2),
+                    Text('Báo bản mới và bắt buộc cập nhật.',
+                        style: context.txt.bodySmall),
+                  ],
+                ),
+              ),
+              Icon(HvpIcons.caretRight, color: context.hvp.textMuted),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          HvpCard(
             onTap: () => context.push(AdminPaths.configHistory),
             child: Row(children: <Widget>[
               Icon(HvpIcons.history, color: context.hvp.gold),

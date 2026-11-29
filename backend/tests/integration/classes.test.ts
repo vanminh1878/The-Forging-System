@@ -215,6 +215,68 @@ describe('classes: CRUD and enrollment', () => {
     );
   });
 
+  it('adds several members at once, reporting the ones that cannot join', async () => {
+    const cid = (await post(body({ capacity: 3, name: 'Bulk' }))).body.data.id as string;
+    const bulk = (memberIds: unknown, t = reception) =>
+      ctx.api.post(`/api/v1/admin/classes/${cid}/enrollments/bulk`).set(bearer(t)).send({ memberIds });
+    const [a, b, gone] = [
+      await registerMember(ctx.api),
+      await registerMember(ctx.api),
+      await registerMember(ctx.api),
+    ];
+    await ownerQuery(`UPDATE members SET status = 'INACTIVE', status_since = now() WHERE user_id = $1`, [
+      gone.userId,
+    ]);
+    const unknown = '0'.repeat(8) + '-0000-4000-8000-000000000000';
+
+    const url = `/api/v1/admin/classes/${cid}/enrollments/bulk`;
+    expect((await ctx.api.post(url).send({ memberIds: [a.userId] })).status).toBe(401);
+    expect((await bulk([a.userId], memberToken)).status).toBe(403);
+    expect((await bulk([a.userId], coachToken)).status).toBe(403);
+    expect((await bulk([])).status).toBe(400);
+    expect((await bulk(['bad'])).status).toBe(400);
+    expect((await bulk([a.userId, a.userId])).status).toBe(400);
+    const tooMany = Array.from(
+      { length: 51 },
+      (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+    );
+    expect((await bulk(tooMany)).status).toBe(400);
+
+    const first = await bulk([a.userId, gone.userId, unknown]);
+    expect(first.status).toBe(200);
+    expect(first.body.data.added).toEqual([{ memberId: a.userId, enrollmentId: expect.any(String) }]);
+    expect(first.body.data.failed).toEqual([
+      { memberId: gone.userId, code: 'MEMBER_INACTIVE', message: expect.any(String) },
+      { memberId: unknown, code: 'NOT_FOUND', message: expect.any(String) },
+    ]);
+
+    // Sending the same list again changes nothing.
+    const repeat = await bulk([a.userId]);
+    expect(repeat.body.data).toEqual({
+      added: [],
+      failed: [{ memberId: a.userId, code: 'ALREADY_ENROLLED', message: expect.any(String) }],
+    });
+
+    // Two seats left: three newcomers are refused as a whole, exactly two fit.
+    const c = await registerMember(ctx.api);
+    const d = await registerMember(ctx.api);
+    const full = await bulk([b.userId, c.userId, d.userId]);
+    expect([full.status, full.body.error.code]).toEqual([409, 'CLASS_FULL']);
+    expect(
+      (await ctx.api.get(`/api/v1/admin/classes/${cid}`).set(bearer(admin))).body.data.enrolledCount,
+    ).toBe(1);
+    expect((await bulk([b.userId, c.userId], admin)).body.data.added).toHaveLength(2);
+    expect((await bulk([d.userId])).body.error.code).toBe('CLASS_FULL');
+
+    // One audit row per member added, none for the refused calls.
+    expect(
+      await ownerQuery(`SELECT 1 FROM audit_logs WHERE action = 'ROSTER_UPDATED' AND entity_id = $1`, [cid]),
+    ).toHaveLength(3);
+
+    await ctx.api.patch(`/api/v1/admin/classes/${cid}`).set(bearer(admin)).send({ isActive: false });
+    expect((await bulk([d.userId])).body.error.code).toBe('CLASS_INACTIVE');
+  });
+
   it('lists classes with filters and pagination', async () => {
     const res = await ctx.api
       .get('/api/v1/admin/classes?isActive=true&sessionTypeCode=GROUP&limit=1')

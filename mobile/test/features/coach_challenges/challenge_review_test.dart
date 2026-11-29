@@ -133,7 +133,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Duyệt Challenge'), findsOneWidget);
+    // The shell already titles the tab "Challenge": no second heading inside it.
+    expect(find.text('Duyệt Challenge'), findsNothing);
     expect(find.text('Bao cát bền bỉ'), findsOneWidget);
     expect(find.text('Nguyễn Văn A · HVP0001'), findsOneWidget);
     expect(find.text('5 / 5'), findsOneWidget);

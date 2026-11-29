@@ -107,7 +107,9 @@ List<RouteBase> receptionRoutes() => <RouteBase>[
       GoRoute(
         path: ReceptionPaths.classDetailPattern,
         builder: (context, state) => ClassDetailScreen(
-            classId: state.pathParameters['id']!, readOnly: true),
+            classId: state.pathParameters['id']!,
+            readOnly: true,
+            canEnrol: true),
       ),
       GoRoute(
         path: ReceptionPaths.notifications,

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hvp_forging/core/utils/time_input.dart';
 import 'package:hvp_forging/core/widgets/hvp_time_field.dart';
+import 'package:hvp_forging/core/widgets/hvp_time_wheel.dart';
 
 import '../helpers/test_harness.dart';
 
@@ -68,8 +69,7 @@ void main() {
     });
   });
 
-  testWidgets('HvpTimeField: typing formats, the clock opens the picker',
-      (tester) async {
+  Future<TextEditingController> pumpField(WidgetTester tester) async {
     final c = TextEditingController();
     addTearDown(c.dispose);
     await pumpHvp(
@@ -84,19 +84,85 @@ void main() {
                   validator: validateHm))),
       overrides: const <Override>[],
     );
+    return c;
+  }
+
+  Future<void> openWheel(WidgetTester tester) async {
+    await tester.tap(find.bySemanticsLabel('Chọn giờ'));
+    await tester.pumpAndSettle();
+  }
+
+  String wheelValue(WidgetTester tester) => tester
+      .widget<Text>(find.byKey(const ValueKey<String>('time-wheel-value')))
+      .data!;
+
+  Finder wheel(String name) => find.byKey(ValueKey<String>('$name-wheel'));
+
+  /// Drags the wheel up (positive [rows]) or down by whole rows.
+  Future<void> scroll(WidgetTester tester, String name, int rows) async {
+    final gesture = await tester.startGesture(tester.getCenter(wheel(name)));
+    // The first move only wins the gesture; the second one scrolls the rows.
+    await gesture.moveBy(Offset(0, -30 * rows.sign.toDouble()));
+    await gesture.moveBy(Offset(0, -rows * HvpTimeWheel.itemExtent));
+    await gesture.up();
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+      'HvpTimeField: typing formats, the clock opens the wheels on that time',
+      (tester) async {
+    final c = await pumpField(tester);
 
     expect(find.text('Giờ bắt đầu *'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField), 'x1y8z3w0');
     expect(c.text, '18:30');
 
-    await tester.tap(find.bySemanticsLabel('Chọn giờ'));
-    await tester.pumpAndSettle();
-    expect(find.byType(TimePickerDialog), findsOneWidget);
-    // initial time is the typed one; confirming keeps it
-    await tester.tap(find.text('OK').evaluate().isNotEmpty
-        ? find.text('OK')
-        : find.text('Xác nhận'));
+    await openWheel(tester);
+    expect(find.byType(TimePickerDialog), findsNothing);
+    expect(wheelValue(tester), '18:30');
+
+    await tester.tap(find.text('CHỌN'));
     await tester.pumpAndSettle();
     expect(c.text, '18:30');
+  });
+
+  testWidgets('time wheel: scrolling up and down changes hour and minute',
+      (tester) async {
+    final c = await pumpField(tester);
+    await tester.enterText(find.byType(TextFormField), '1830');
+    await openWheel(tester);
+
+    await scroll(tester, 'hour', 2);
+    await scroll(tester, 'minute', -3);
+    expect(wheelValue(tester), '20:27');
+
+    await tester.tap(find.text('CHỌN'));
+    await tester.pumpAndSettle();
+    expect(c.text, '20:27');
+  });
+
+  testWidgets('time wheel: both wheels loop past their ends', (tester) async {
+    await pumpField(tester);
+    await tester.enterText(find.byType(TextFormField), '2359');
+    await openWheel(tester);
+
+    await scroll(tester, 'hour', 1);
+    await scroll(tester, 'minute', 1);
+
+    expect(wheelValue(tester), '00:00');
+  });
+
+  testWidgets(
+      'time wheel: cancelling keeps what was typed; an empty field starts at 18:00',
+      (tester) async {
+    final c = await pumpField(tester);
+    await openWheel(tester);
+    expect(wheelValue(tester), '18:00');
+
+    await scroll(tester, 'hour', 1);
+    await tester.tap(find.text('HUỶ'));
+    await tester.pumpAndSettle();
+
+    expect(c.text, isEmpty);
   });
 }

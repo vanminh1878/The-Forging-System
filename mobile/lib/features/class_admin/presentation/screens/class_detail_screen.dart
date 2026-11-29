@@ -30,14 +30,17 @@ import '../widgets/exam_session_sheet.dart';
 /// CLS-08: one class, with its upcoming sessions, lesson plan and roster on
 /// one sub tab each.
 ///
-/// With [readOnly] (coach, reception) nothing can be changed: no edit, enrol,
-/// remove, exam or cancel.
+/// With [readOnly] (coach, reception) nothing can be changed: no edit, remove,
+/// exam or cancel. Adding learners follows [canEnrol] (reception may, a coach
+/// may not).
 class ClassDetailScreen extends ConsumerWidget {
   const ClassDetailScreen(
-      {super.key, required this.classId, this.readOnly = false});
+      {super.key, required this.classId, this.readOnly = false, bool? canEnrol})
+      : canEnrol = canEnrol ?? !readOnly;
 
   final String classId;
   final bool readOnly;
+  final bool canEnrol;
 
   Future<void> _remove(
       BuildContext context, WidgetRef ref, RosterEntry m) async {
@@ -146,12 +149,24 @@ class ClassDetailScreen extends ConsumerWidget {
           title: 'Học viên (${d.roster.length})',
           icon: HvpIcons.users,
           padding: const EdgeInsets.only(bottom: 10)),
-      if (!readOnly) ...<Widget>[
+      if (canEnrol) ...<Widget>[
         HvpButton.primary(
             label: 'Thêm học viên vào lớp',
             icon: HvpIcons.userPlus,
             expand: true,
-            onPressed: () => showEnrolSheet(context, classId)),
+            // The server also refuses it (CLASS_INACTIVE); this only explains why.
+            onPressed: d.summary.isActive
+                ? () => showEnrolSheet(context, classId)
+                : null),
+        if (!d.summary.isActive)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+            child: IconLabel(
+                icon: HvpIcons.info,
+                iconColor: context.hvp.amber,
+                label: 'Lớp đã ngừng hoạt động, không thêm được học viên.',
+                style: t.bodySmall.copyWith(color: context.hvp.amber)),
+          ),
         const SizedBox(height: 10),
       ],
       if (d.roster.isEmpty)

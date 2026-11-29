@@ -16,6 +16,7 @@ import '../domain/checkin_failure.dart';
 import '../domain/checkin_session.dart';
 import 'checkin_providers.dart';
 import 'checkin_scan_controller.dart';
+import 'widgets/camera_qr_scanner.dart';
 import 'widgets/checkin_result_view.dart';
 import 'widgets/manual_code_sheet.dart';
 
@@ -54,15 +55,15 @@ class CheckinScanScreen extends ConsumerWidget {
       body: Stack(
         fit: StackFit.expand,
         children: <Widget>[
-          scanner(context, (code) => controller.onCode(code, sessionId: sessionId)),
-          if (state is ScanIdle) ...<Widget>[
-            const Center(child: ScanFrame(size: 260)),
-            Positioned(
-              top: 16,
-              left: 24,
-              right: 24,
-              child: _Hint(session: pickedSession),
+          scanner(
+            context,
+            (code) => controller.onCode(code, sessionId: sessionId),
+            ScannerOverlays(
+              guide: state is ScanIdle ? _Guide(session: pickedSession) : const SizedBox.shrink(),
+              problemHeader: pickedSession == null ? null : _SessionChip(session: pickedSession),
             ),
+          ),
+          if (state is ScanIdle) ...<Widget>[
             Positioned(
               bottom: 24,
               left: 24,
@@ -100,32 +101,53 @@ class CheckinScanScreen extends ConsumerWidget {
   }
 }
 
-class _Hint extends StatelessWidget {
-  const _Hint({this.session});
+/// Viewfinder and instructions over a working camera. Decoration only: taps go through to the scanner.
+class _Guide extends StatelessWidget {
+  const _Guide({this.session});
 
   final CheckinSession? session;
 
   @override
   Widget build(BuildContext context) {
     final t = context.txt;
-    return Column(
-      children: <Widget>[
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(color: Colors.black.fade(0.55), borderRadius: BorderRadius.circular(8)),
-          child: Text(
-            'Đưa mã QR trên màn hình phòng tập vào khung',
-            style: t.body.copyWith(color: Colors.white),
-            textAlign: TextAlign.center,
+    return IgnorePointer(
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          const Center(child: ScanFrame(size: 260)),
+          Positioned(
+            top: 16,
+            left: 24,
+            right: 24,
+            child: Column(
+              children: <Widget>[
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(color: Colors.black.fade(0.55), borderRadius: BorderRadius.circular(8)),
+                  child: Text(
+                    'Đưa mã QR trên màn hình phòng tập vào khung',
+                    style: t.body.copyWith(color: Colors.white),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                if (session != null) ...<Widget>[const SizedBox(height: 8), _SessionChip(session: session!)],
+              ],
+            ),
           ),
-        ),
-        if (session != null) ...<Widget>[
-          const SizedBox(height: 8),
-          StatusChip(label: '${session!.title} · ${formatTime(session!.startsAt)}', tone: ChipTone.gold),
         ],
-      ],
+      ),
     );
   }
+}
+
+class _SessionChip extends StatelessWidget {
+  const _SessionChip({required this.session});
+
+  final CheckinSession session;
+
+  @override
+  Widget build(BuildContext context) =>
+      StatusChip(label: '${session.title} · ${formatTime(session.startsAt)}', tone: ChipTone.gold);
 }
 
 class _Busy extends StatelessWidget {

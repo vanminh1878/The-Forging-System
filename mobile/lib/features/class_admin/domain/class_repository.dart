@@ -1,4 +1,5 @@
 import 'class_models.dart';
+import 'class_rules.dart';
 
 abstract interface class ClassRepository {
   Future<ClassPage> list(ClassQuery query);
@@ -13,8 +14,9 @@ abstract interface class ClassRepository {
 
   Future<ClassDetail> detail(String id);
 
-  /// Enrols [memberId] (a `user_id`) from today.
-  Future<void> enrol(String classId, String memberId);
+  /// Enrols [memberIds] (`user_id`s, at most [enrolBatchMax]) from today. Those who cannot join come back in
+  /// the result; the whole call fails when the others do not all fit.
+  Future<BulkEnrolResult> enrolMany(String classId, List<String> memberIds);
 
   /// Ends the member's enrolment; the row is kept as ENDED on the server.
   Future<void> removeMember(String classId, String memberId);

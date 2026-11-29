@@ -10,6 +10,8 @@ name: Android Play Store
 #   ANDROID_KEY_ALIAS          - key alias
 #   ANDROID_KEY_PASSWORD       - key password
 #   PLAY_SERVICE_ACCOUNT_JSON  - Google Cloud service account JSON (full file contents)
+#   GOOGLE_SERVICES_JSON       - optional: android/app/google-services.json (full file contents).
+#                                Without it the build still ships, with push notifications off.
 # Repo variables (optional, same as the iOS workflow): API_BASE_URL, TENANT_CODE.
 # Version = pubspec `version` name; build number (versionCode) = github.run_number + VERSION_CODE_OFFSET.
 on:
@@ -104,6 +106,16 @@ jobs:
             printf 'keyPassword=%s\n' "$ANDROID_KEY_PASSWORD"
           } > android/key.properties
 
+      - name: Set up Firebase (push notifications)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          else
+            echo "::warning::No GOOGLE_SERVICES_JSON secret: this build has push notifications off"
+          fi
+
       - name: Build signed .aab
         run: |
           defines=()
@@ -129,4 +141,4 @@ jobs:
       - name: Remove signing files
         if: always()
         working-directory: ${{ github.workspace }}
-        run: rm -f mobile/android/key.properties "$RUNNER_TEMP/upload-keystore.jks"
+        run: rm -f mobile/android/key.properties mobile/android/app/google-services.json "$RUNNER_TEMP/upload-keystore.jks"

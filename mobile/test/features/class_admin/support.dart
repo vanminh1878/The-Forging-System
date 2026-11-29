@@ -128,10 +128,16 @@ class FakeClassRepository implements ClassRepository {
   Future<ClassDetail> detail(String id) async =>
       ClassDetail(summary: detailSummary, roster: roster);
 
+  /// Answer of the next batch; by default everyone is added.
+  BulkEnrolResult? enrolResult;
+
   @override
-  Future<void> enrol(String classId, String memberId) async {
+  Future<BulkEnrolResult> enrolMany(
+      String classId, List<String> memberIds) async {
     if (enrolError != null) throw enrolError!;
-    enrolled.add(memberId);
+    enrolled.addAll(memberIds);
+    return enrolResult ??
+        BulkEnrolResult(addedIds: memberIds, failed: const <EnrolFailure>[]);
   }
 
   @override

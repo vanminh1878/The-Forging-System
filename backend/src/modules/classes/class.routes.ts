@@ -57,6 +57,15 @@ const enrollBody = z.object({
   membershipId: z.string().uuid().nullable().optional(),
 });
 const unenrollBody = z.object({ reason: z.string().trim().min(1).max(500).optional() }).default({});
+// One screenful of picks; the app enforces the same limit (class_rules.dart).
+const ENROLL_BATCH_MAX = 50;
+const bulkEnrollBody = z.object({
+  memberIds: z
+    .array(z.string().uuid())
+    .min(1)
+    .max(ENROLL_BATCH_MAX)
+    .refine((a) => new Set(a).size === a.length, 'memberIds must be unique'),
+});
 
 const isoInstant = z.string().datetime({ offset: true }).transform((v) => new Date(v));
 const uuid = z.string().uuid();
@@ -132,6 +141,20 @@ export function classRoutes(service: ClassService): Router {
     requireRoles(...RoleGroup.FRONT_DESK),
     validate({ params: idParam, body: enrollBody }),
     handle(async (req) => created(await service.enroll({ classId: req.params.id, ...req.body, by: authOf(req).userId }))),
+  );
+  r.post(
+    '/admin/classes/:id/enrollments/bulk',
+    requireRoles(...RoleGroup.FRONT_DESK),
+    validate({ params: idParam, body: bulkEnrollBody }),
+    handle(async (req) =>
+      ok(
+        await service.enrollMany({
+          classId: req.params.id,
+          memberIds: req.body.memberIds,
+          by: authOf(req).userId,
+        }),
+      ),
+    ),
   );
   r.delete(
     '/admin/classes/:id/enrollments/:memberId',

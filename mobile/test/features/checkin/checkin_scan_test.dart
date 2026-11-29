@@ -8,6 +8,7 @@ import 'package:hvp_forging/app/route_paths.dart';
 import 'package:hvp_forging/core/config/app_config.dart';
 import 'package:hvp_forging/core/design/hvp_text_styles.dart';
 import 'package:hvp_forging/core/design/hvp_theme.dart';
+import 'package:hvp_forging/core/design/scan_frame.dart';
 import 'package:hvp_forging/core/error/api_exception.dart';
 import 'package:hvp_forging/core/network/api_client.dart';
 import 'package:hvp_forging/core/network/dio_factory.dart';
@@ -21,6 +22,8 @@ import 'package:hvp_forging/features/checkin/domain/checkin_session.dart';
 import 'package:hvp_forging/features/checkin/presentation/checkin_providers.dart';
 import 'package:hvp_forging/features/checkin/presentation/checkin_scan_controller.dart';
 import 'package:hvp_forging/features/checkin/presentation/checkin_scan_screen.dart';
+import 'package:hvp_forging/features/checkin/presentation/widgets/camera_qr_scanner.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../helpers/scripted_adapter.dart';
 import '../../helpers/test_harness.dart';
@@ -92,18 +95,28 @@ class FakeCheckin implements CheckinRepository {
 
 /// A scanner that "reads" [_payload] (or another code) when its buttons are pressed. The buttons sit between the
 /// viewfinder frame (middle) and the "type the code" button (bottom), clear of both.
-Widget _fakeScanner(BuildContext context, ValueChanged<String> onCode) => Align(
-      alignment: const Alignment(0, 0.55),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          TextButton(onPressed: () => onCode(_payload), child: const Text('READ-A')),
-          TextButton(onPressed: () => onCode('HVP|Q1|1|58739403|bbbbbbbbbbbbbbbb'), child: const Text('READ-B')),
-        ],
-      ),
+Widget _fakeScanner(BuildContext context, ValueChanged<String> onCode, ScannerOverlays overlays) => Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        Align(
+          alignment: const Alignment(0, 0.55),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              TextButton(onPressed: () => onCode(_payload), child: const Text('READ-A')),
+              TextButton(onPressed: () => onCode('HVP|Q1|1|58739403|bbbbbbbbbbbbbbbb'), child: const Text('READ-B')),
+            ],
+          ),
+        ),
+        overlays.guide,
+      ],
     );
 
-Future<GoRouter> _pumpScan(WidgetTester tester, FakeCheckin repo, {String? sessionId = 's1'}) async {
+/// A camera that cannot be opened, drawn by the real error view.
+QrScannerBuilder _brokenCamera(MobileScannerErrorCode code, {VoidCallback? onRetry}) =>
+    (context, _, overlays) => CameraProblemView(code: code, onRetry: onRetry ?? () {}, header: overlays.problemHeader);
+
+Future<GoRouter> _pumpScan(WidgetTester tester, FakeCheckin repo, {String? sessionId = 's1', QrScannerBuilder scanner = _fakeScanner}) async {
   HvpFonts.useGoogleFonts = false;
   hvpEntranceEnabled = false;
   usePhoneSurface(tester);
@@ -133,7 +146,7 @@ Future<GoRouter> _pumpScan(WidgetTester tester, FakeCheckin repo, {String? sessi
     overrides: [
       currentUserIdProvider.overrideWithValue('member'),
       checkinRepositoryProvider.overrideWithValue(repo),
-      qrScannerBuilderProvider.overrideWithValue(_fakeScanner),
+      qrScannerBuilderProvider.overrideWithValue(scanner),
     ],
     child: MaterialApp.router(theme: HvpTheme.light(), darkTheme: HvpTheme.dark(), themeMode: ThemeMode.dark, routerConfig: router),
   ));
@@ -152,6 +165,49 @@ Future<void> _read(WidgetTester tester, [String button = 'READ-A']) async {
 }
 
 void main() {
+  testWidgets('CHK-07 the viewfinder never blocks a tap on the scanner under it', (tester) async {
+    var taps = 0;
+    await _pumpScan(tester, FakeCheckin(),
+        scanner: (_, __, overlays) => Stack(fit: StackFit.expand, children: <Widget>[
+              Center(child: TextButton(onPressed: () => taps++, child: const Text('UNDER-FRAME'))),
+              overlays.guide,
+            ]));
+
+    expect(find.byType(ScanFrame), findsOneWidget);
+    await tester.tap(find.text('UNDER-FRAME'));
+    await tester.pump();
+
+    expect(taps, 1);
+  });
+
+  testWidgets('CHK-07 a camera that cannot open hides the viewfinder and offers retry and typing', (tester) async {
+    var retries = 0;
+    await _pumpScan(tester, FakeCheckin(),
+        scanner: _brokenCamera(MobileScannerErrorCode.genericError, onRetry: () => retries++));
+
+    expect(find.textContaining('Không mở được camera'), findsOneWidget);
+    expect(find.byType(ScanFrame), findsNothing);
+    expect(find.textContaining('Đưa mã QR'), findsNothing);
+    expect(find.text('NHẬP MÃ THỦ CÔNG'), findsOneWidget);
+    await tester.tap(find.text('THỬ LẠI'));
+    await tester.pump();
+    expect(retries, 1);
+  });
+
+  testWidgets('CHK-07 a refused camera permission says where to allow it', (tester) async {
+    await _pumpScan(tester, FakeCheckin(), scanner: _brokenCamera(MobileScannerErrorCode.permissionDenied));
+
+    expect(find.textContaining('chưa được cấp quyền camera'), findsOneWidget);
+    expect(find.text('THỬ LẠI'), findsOneWidget);
+  });
+
+  testWidgets('CHK-07 a device without a camera is not offered a retry', (tester) async {
+    await _pumpScan(tester, FakeCheckin(), scanner: _brokenCamera(MobileScannerErrorCode.unsupported));
+
+    expect(find.textContaining('không có camera'), findsOneWidget);
+    expect(find.text('THỬ LẠI'), findsNothing);
+  });
+
   test('CHK-07 repository sends the scanned code and reads the three kinds of answer', () async {
     final dio = createApiDio(
       config: const AppConfig(apiBaseUrl: 'http://test.local/api/v1', tenantCode: 'hvp'),

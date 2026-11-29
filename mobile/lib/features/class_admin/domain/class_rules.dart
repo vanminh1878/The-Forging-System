@@ -23,6 +23,15 @@ String weekdaysLabel(List<int> weekdays) {
 String enrolmentLabel(int enrolled, int? capacity) =>
     '$enrolled/${capacity ?? '∞'}';
 
+/// Most learners one enrolment call takes (`backend/.../classes/class.routes.ts`).
+const int enrolBatchMax = 50;
+
+/// Free places of a class; null when it has no limit.
+int? seatsLeft(int enrolled, int? capacity) {
+  if (capacity == null) return null;
+  return capacity > enrolled ? capacity - enrolled : 0;
+}
+
 /// Longest texts the server accepts (`backend/.../classes/class.routes.ts`).
 const int classNameMax = 60;
 const int sessionTitleMax = 100;

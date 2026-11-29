@@ -224,3 +224,23 @@ class SessionDraft {
         if (notes != null && notes!.trim().isNotEmpty) 'notes': notes!.trim(),
       };
 }
+
+/// Why one learner of a batch was not enrolled.
+class EnrolFailure {
+  const EnrolFailure(
+      {required this.memberId, required this.code, required this.message});
+
+  final String memberId;
+  final String code;
+
+  /// The server's Vietnamese reason.
+  final String message;
+}
+
+/// Outcome of enrolling several learners at once.
+class BulkEnrolResult {
+  const BulkEnrolResult({required this.addedIds, required this.failed});
+
+  final List<String> addedIds;
+  final List<EnrolFailure> failed;
+}

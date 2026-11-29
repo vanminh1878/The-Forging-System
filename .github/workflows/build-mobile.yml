@@ -13,6 +13,9 @@ on:
 env:
   API_BASE_URL: ${{ vars.API_BASE_URL }}
   TENANT_CODE: ${{ vars.TENANT_CODE }}
+  # CocoaPods only: Firebase (as Swift packages) next to ML Kit of mobile_scanner (a pod) would link
+  # Google's shared libraries twice.
+  FLUTTER_SWIFT_PACKAGE_MANAGER: "false"
 
 jobs:
   ios:
@@ -27,6 +30,18 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      # Optional secret (docs/release/FIREBASE_PUSH.md). The .ipa is unsigned, so it carries no push
+      # entitlement: whoever re-signs it has to add that to receive notifications.
+      - name: Add Firebase config
+        env:
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: |
+          if [ -z "$GOOGLE_SERVICE_INFO_PLIST" ]; then
+            echo "::warning::No GOOGLE_SERVICE_INFO_PLIST secret: this build has push notifications off"
+            exit 0
+          fi
+          printf '%s' "$GOOGLE_SERVICE_INFO_PLIST" > ios/Runner/GoogleService-Info.plist
+          plutil -lint ios/Runner/GoogleService-Info.plist
       - name: Build .ipa (unsigned)
         run: |
           defines=()
@@ -42,3 +57,7 @@ jobs:
         with:
           name: hvp-forging-ios-ipa-${{ github.run_number }}
           path: mobile/build/ios/iphoneos/app-release.ipa
+      - name: Remove Firebase config
+        if: always()
+        working-directory: ${{ github.workspace }}
+        run: rm -f mobile/ios/Runner/GoogleService-Info.plist

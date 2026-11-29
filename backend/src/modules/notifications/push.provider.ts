@@ -6,6 +6,8 @@ export interface PushMessage {
   title: string;
   body: string;
   data?: Record<string, string>;
+  /** Public HTTPS picture shown in the notification. */
+  imageUrl?: string;
 }
 
 export interface PushResult {
@@ -56,7 +58,11 @@ export class FcmPushProvider implements PushProvider {
       try {
         const res = await this.messaging.sendEachForMulticast({
           tokens: batch,
-          notification: { title: message.title, body: message.body },
+          notification: {
+            title: message.title,
+            body: message.body,
+            ...(message.imageUrl ? { imageUrl: message.imageUrl } : {}),
+          },
           data: message.data ?? {},
           android: { priority: 'high' },
           apns: { payload: { aps: { sound: 'default' } } },

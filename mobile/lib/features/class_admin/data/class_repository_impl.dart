@@ -50,10 +50,12 @@ class ClassRepositoryImpl implements ClassRepository {
       classDetailFromJson((await _api.get('/admin/classes/$id')).dataMap);
 
   @override
-  Future<void> enrol(String classId, String memberId) async {
-    await _api.post('/admin/classes/$classId/enrollments',
-        body: <String, dynamic>{'memberId': memberId});
-  }
+  Future<BulkEnrolResult> enrolMany(
+          String classId, List<String> memberIds) async =>
+      bulkEnrolResultFromJson((await _api.post(
+              '/admin/classes/$classId/enrollments/bulk',
+              body: <String, dynamic>{'memberIds': memberIds}))
+          .dataMap);
 
   @override
   Future<void> removeMember(String classId, String memberId) async {

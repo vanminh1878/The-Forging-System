@@ -54,4 +54,5 @@ export const DomainEvents = {
   REDEMPTION_CREATED: 'redemption.created',
   SESSION_CANCELLED: 'session.cancelled',
   SESSION_RESCHEDULED: 'session.rescheduled',
+  CONFIG_CHANGED: 'config.changed',
 } as const;

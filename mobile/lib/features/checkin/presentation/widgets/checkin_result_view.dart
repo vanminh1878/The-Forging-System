@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:confetti/confetti.dart';
 
 import '../../../../core/design/color_utils.dart';
 import '../../../../core/design/hvp_context.dart';
 import '../../../../core/design/hvp_icons.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/haptics.dart';
-import '../../../../core/widgets/confetti_burst.dart';
+import '../../../../core/widgets/fireworks.dart';
 import '../../../../core/widgets/entrance.dart';
 import '../../../../core/widgets/hvp_button.dart';
 import '../../../../core/widgets/hvp_card.dart';
@@ -91,21 +90,10 @@ class CheckinSuccessView extends StatefulWidget {
 }
 
 class _CheckinSuccessViewState extends State<CheckinSuccessView> {
-  final ConfettiController _confetti = ConfettiController(duration: const Duration(seconds: 2));
-
   @override
   void initState() {
     super.initState();
-    if (!widget.result.alreadyCheckedIn) {
-      Haptics.medium();
-      if (hvpEntranceEnabled) _confetti.play(); // decoration: off wherever decorative motion is off (tests)
-    }
-  }
-
-  @override
-  void dispose() {
-    _confetti.dispose();
-    super.dispose();
+    if (!widget.result.alreadyCheckedIn) Haptics.medium();
   }
 
   @override
@@ -143,7 +131,8 @@ class _CheckinSuccessViewState extends State<CheckinSuccessView> {
             Text(r.message, style: t.bodySmall, textAlign: TextAlign.center),
           ],
         ),
-        IgnorePointer(child: ConfettiBurst(controller: _confetti)),
+        // Decoration: off wherever decorative motion is off (tests).
+        if (!r.alreadyCheckedIn && hvpEntranceEnabled) const Fireworks(),
       ],
     );
   }

@@ -67,7 +67,11 @@ abstract final class HvpIcons {
   static const IconData lock = Icons.lock;
   static const IconData lockOpen = Icons.lock_open;
   static const IconData hourglass = Icons.hourglass_bottom;
+  static const IconData arrowUp = Icons.arrow_upward;
   static const IconData camera = Icons.photo_camera;
+  static const IconData cameraOff = Icons.no_photography;
+  static const IconData boxOff = Icons.check_box_outline_blank;
+  static const IconData boxOn = Icons.check_box;
   static const IconData image = Icons.image;
   static const IconData pencil = Icons.edit;
   static const IconData plus = Icons.add;

@@ -158,6 +158,20 @@ void main() {
     });
   }
 
+  for (final entry in staffTabs.entries) {
+    testWidgets('${entry.key.name}: every tab shows exactly one header',
+        (tester) async {
+      await _pumpApp(tester, FakeAuthRepository(restored: makeUser(entry.key)));
+      for (final label in entry.value) {
+        await tester.tap(_navLabel(label));
+        // Not pumpAndSettle: some tabs keep animating while their data loads.
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(AppBar), findsOneWidget, reason: label);
+      }
+    });
+  }
+
   testWidgets(
       'reception: the top right button opens Hồ sơ, logout there returns to login',
       (tester) async {

@@ -6,6 +6,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/hvp_app_bar.dart';
 import '../../../core/widgets/hvp_button.dart';
 import '../../../core/widgets/hvp_text_field.dart';
+import '../../../core/widgets/hvp_time_wheel.dart';
 import '../../../core/widgets/inline_banner.dart';
 import '../../challenges/presentation/helpers/challenge_ui_helpers.dart';
 import '../domain/admin_challenge.dart';
@@ -151,8 +152,9 @@ class _AdminChallengeFormScreenState
         firstDate: DateTime(2020),
         lastDate: DateTime(2100));
     if (day == null || !mounted) return;
-    final time = await showTimePicker(
-        context: context, initialTime: TimeOfDay.fromDateTime(current));
+    final time = await showHvpTimeWheel(context,
+        title: start ? 'Giờ bắt đầu' : 'Giờ kết thúc',
+        initial: TimeOfDay.fromDateTime(current));
     // Keep the chosen day even when the user cancels the time picker;
     // fall back to the previous hour:minute so the date is not silently lost.
     final hour = time?.hour ?? current.hour;

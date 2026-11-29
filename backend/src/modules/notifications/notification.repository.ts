@@ -210,6 +210,24 @@ export class NotificationRepository {
     return sql.many(`SELECT id, token FROM device_tokens WHERE user_id = $1 AND is_valid = true`, [userId]);
   }
 
+  /** Valid push tokens of the active accounts holding one of [roleCodes]. */
+  async tokensForRoles(roleCodes: string[]): Promise<{ id: string; token: string }[]> {
+    return sql.many(
+      `SELECT DISTINCT d.id, d.token FROM device_tokens d
+         JOIN users u ON u.id = d.user_id AND u.account_status = 'ACTIVE'
+         JOIN user_roles r ON r.user_id = d.user_id AND r.revoked_at IS NULL
+        WHERE d.is_valid = true AND r.role_code = ANY($1::text[])`,
+      [roleCodes],
+    );
+  }
+
+  /** Valid push tokens of every device of one platform, whoever is signed in on it. */
+  async tokensForPlatform(platform: 'ANDROID' | 'IOS'): Promise<{ id: string; token: string }[]> {
+    return sql.many(`SELECT id, token FROM device_tokens WHERE platform = $1 AND is_valid = true`, [
+      platform,
+    ]);
+  }
+
   /** Valid push tokens of every non-inactive member targeted by a broadcast. */
   async tokensForBroadcast(branchId: string | null, rankId: string | null): Promise<{ id: string; token: string; userId: string }[]> {
     return sql.many(

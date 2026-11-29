@@ -28,13 +28,15 @@ dependencies:
   mobile_scanner: ^6.0.2
   qr_flutter: ^4.1.0
   image_picker: ^1.1.2
-  confetti: ^0.8.0
   # Version is dictated by flutter_localizations of the installed Flutter SDK.
   intl: any
   cached_network_image: ^3.4.1
   url_launcher: ^6.3.1
   flutter_map: ^7.0.2
   latlong2: ^0.9.1
+  firebase_core: ^4.0.0
+  firebase_messaging: ^16.0.0
+  package_info_plus: ^9.0.1
 
 dev_dependencies:
   flutter_test:

@@ -46,14 +46,11 @@ class _AdminChallengesScreenState extends ConsumerState<AdminChallengesScreen> {
         body: Column(children: <Widget>[
       Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: Row(children: <Widget>[
-            Expanded(child: Text('Thử thách', style: context.txt.titleL)),
-            HvpButton.gold(
-                label: 'Tạo Challenge',
-                icon: HvpIcons.plus,
-                small: true,
-                onPressed: _create),
-          ])),
+          child: HvpButton.gold(
+              label: 'Tạo Challenge',
+              icon: HvpIcons.plus,
+              expand: true,
+              onPressed: _create)),
       Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
           child: HvpTextField(

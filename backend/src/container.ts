@@ -35,10 +35,12 @@ import { PointsRepository } from './modules/points/points.repository';
 import { pointsRoutes } from './modules/points/points.routes';
 import { PointsService } from './modules/points/points.service';
 import type { PointsAwardedEvent } from './modules/points/points.service';
+import type { ConfigChangedEvent } from './shared/events';
+import { releasedPlatform } from './modules/settings/app-version.rules';
 import { RankRepository } from './modules/ranks/rank.repository';
 import { rankRoutes } from './modules/ranks/rank.routes';
 import { RankService } from './modules/ranks/rank.service';
-import { settingsRoutes } from './modules/settings/settings.routes';
+import { appVersionRoutes, settingsRoutes } from './modules/settings/settings.routes';
 import { SettingsService } from './modules/settings/settings.service';
 import { StaffRepository } from './modules/staff/staff.repository';
 import { staffRoutes } from './modules/staff/staff.routes';
@@ -149,6 +151,12 @@ export function buildContainer(overrides: ContainerOverrides = {}): Container {
     if (e.dpDelta !== 0) await ranks.reevaluate(e.memberId);
   });
 
+  // Publishing a newer app build tells the phones of that platform.
+  eventBus.on<ConfigChangedEvent>(DomainEvents.CONFIG_CHANGED, async (e) => {
+    const platform = releasedPlatform(e);
+    if (platform) await notifications.announceAppUpdate(platform);
+  });
+
   // ---- 3. identity ----
   const members = new MemberService(new MemberRepository(), ranks, points, notifications, audit, settings);
   const auth = new AuthService(new AuthRepository(), members, overrides.otp ?? createOtpSender(), settings);
@@ -254,6 +262,8 @@ export function buildContainer(overrides: ContainerOverrides = {}): Container {
   const routers: Router[] = [
     // Auth routes live under /auth, everything else declares absolute paths.
     Router().use('/auth', authRoutes(new AuthController(auth))),
+    // Public: has to come before the routers that require a session for everything passing through them.
+    appVersionRoutes(settings),
     memberRoutes(members),
     staffRoutes(staff),
     armoryRoutes(armory),

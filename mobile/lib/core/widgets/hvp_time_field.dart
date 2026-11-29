@@ -4,9 +4,10 @@ import 'package:flutter/services.dart';
 import '../design/hvp_icons.dart';
 import '../utils/time_input.dart';
 import 'hvp_text_field.dart';
+import 'hvp_time_wheel.dart';
 
 /// HH:mm field: type digits (the colon is inserted, letters are blocked) or tap
-/// the clock to open the time picker.
+/// the clock to scroll the hour and minute wheels.
 class HvpTimeField extends StatelessWidget {
   const HvpTimeField({
     super.key,
@@ -30,14 +31,10 @@ class HvpTimeField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
 
   Future<void> _pick(BuildContext context) async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime:
-          parseHm(controller.text) ?? const TimeOfDay(hour: 18, minute: 0),
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-        child: child!,
-      ),
+    final picked = await showHvpTimeWheel(
+      context,
+      title: label,
+      initial: parseHm(controller.text) ?? const TimeOfDay(hour: 18, minute: 0),
     );
     if (picked == null) return;
     controller.text = formatHm(picked);

@@ -23,6 +23,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm install --no-save tsx@^4 && npm cache clean --force
 COPY --from=build /app/dist ./dist
 COPY db ./db
+COPY assets ./assets
 COPY scripts ./scripts
 COPY src ./src
 COPY tsconfig.json ./

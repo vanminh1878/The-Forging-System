@@ -6,6 +6,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Push notifications. The Firebase config file is not in git; without it the app builds and runs
+// with push switched off (see docs/release/FIREBASE_PUSH.md).
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 // Release signing. `android/key.properties` (gitignored) holds storeFile, storePassword,
 // keyAlias and keyPassword. CI writes it from repo secrets (.github/workflows/android-release.yml);
 // developers keep their own copy locally. Without the file, release builds fall back to the
