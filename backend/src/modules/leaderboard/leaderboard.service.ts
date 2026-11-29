@@ -18,7 +18,7 @@ export interface YearlyLeaderboard {
   season: { year: number; startsAt: Date; endsAt: Date; status: string };
   /** Positions the board was cut at; a tie on the last one keeps every tied member. */
   top: number;
-  /** How many active members have DP this season (the whole board, not just the top). */
+  /** How many members have DP this season (the whole board, not just the top). */
   totalRanked: number;
   items: LeaderboardEntry[];
   /** The viewer's own place, also when it is outside the top. Null for staff and unranked members. */

@@ -12,6 +12,12 @@ export const MAX_TOP = 50;
  */
 export const EXCLUDED_SOURCES = ['OPENING'] as const;
 
+/**
+ * Member statuses that can be ranked. A FROZEN member stays in: a package that ran out before the
+ * season closed does not take away the DP earned during the year. INACTIVE members are out.
+ */
+export const RANKED_STATUSES = ['ACTIVE', 'FROZEN'] as const;
+
 export interface DpTotal {
   memberId: string;
   fullName: string;

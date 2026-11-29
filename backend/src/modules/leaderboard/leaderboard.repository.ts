@@ -1,5 +1,5 @@
 import { sql } from '../../db/sql';
-import { EXCLUDED_SOURCES } from './leaderboard.rules';
+import { EXCLUDED_SOURCES, RANKED_STATUSES } from './leaderboard.rules';
 
 export interface SeasonRow {
   id: string;
@@ -28,7 +28,7 @@ export class LeaderboardRepository {
   }
 
   /**
-   * Net DP per active member over the season [startsAt, endsAt).
+   * Net DP per ranked member over the season [startsAt, endsAt).
    *
    * A reversal counts in the season of the transaction it cancels, not the one it
    * was posted in, so a mistaken award nets to zero in its own year even when it
@@ -51,12 +51,12 @@ export class LeaderboardRepository {
               r.code AS rank_code, COALESCE(r.name_vi, r.name_en) AS rank_name,
               SUM(l.dp_amount)::int AS dp_total
          FROM ledger l
-         JOIN members m ON m.user_id = l.member_id AND m.status = 'ACTIVE' AND m.duplicate_of_member_id IS NULL
+         JOIN members m ON m.user_id = l.member_id AND m.status = ANY($4::text[]) AND m.duplicate_of_member_id IS NULL
          JOIN users u ON u.id = m.user_id
          LEFT JOIN ranks r ON r.id = m.current_rank_id
         GROUP BY m.user_id, u.full_name, u.avatar_url, r.code, r.name_vi, r.name_en
        HAVING SUM(l.dp_amount) > 0`,
-      [startsAt, endsAt, [...EXCLUDED_SOURCES]],
+      [startsAt, endsAt, [...EXCLUDED_SOURCES], [...RANKED_STATUSES]],
     );
   }
 }

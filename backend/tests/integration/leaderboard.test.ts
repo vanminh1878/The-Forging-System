@@ -5,7 +5,7 @@ import type { TestContext } from '../helpers/test-app';
 describe('yearly DP leaderboard (LB-02)', () => {
   let ctx: TestContext;
   const YEAR = 2098; // far from any real season so the fixture never collides with the current one
-  const m: Record<'a' | 'b' | 'c' | 'frozen' | 'zero' | 'opening', { token: string; userId: string }> = {} as never;
+  const m: Record<'a' | 'b' | 'c' | 'frozen' | 'inactive' | 'zero' | 'opening', { token: string; userId: string }> = {} as never;
   let coachToken: string;
 
   const tx = async (member: string, dp: number, at: string, source = 'SESSION', reversalOf: string | null = null) =>
@@ -22,10 +22,10 @@ describe('yearly DP leaderboard (LB-02)', () => {
     ctx = await bootTestApp();
     await ownerQuery(
       `INSERT INTO leaderboard_seasons (tenant_id, season_year, starts_at, ends_at)
-       VALUES ($1, $2, make_timestamptz($2, 1, 1, 0, 0, 0, 'Asia/Ho_Chi_Minh'), make_timestamptz($2 + 1, 1, 1, 0, 0, 0, 'Asia/Ho_Chi_Minh'))`,
+       VALUES ($1, $2::int, make_timestamptz($2::int, 1, 1, 0, 0, 0, 'Asia/Ho_Chi_Minh'), make_timestamptz($2::int + 1, 1, 1, 0, 0, 0, 'Asia/Ho_Chi_Minh'))`,
       [ctx.tenantId, YEAR],
     );
-    for (const key of ['a', 'b', 'c', 'frozen', 'zero', 'opening'] as const) {
+    for (const key of ['a', 'b', 'c', 'frozen', 'inactive', 'zero', 'opening'] as const) {
       m[key] = await registerMember(ctx.api, { fullName: `LB ${key}` });
     }
     const staff = await createStaff({ role: 'COACH', fullName: 'LB Coach', phone: nextPhone() });
@@ -38,8 +38,10 @@ describe('yearly DP leaderboard (LB-02)', () => {
     await tx(m.c.userId, 100, `${YEAR}-06-01T05:00:00Z`);
     const wrong = await tx(m.c.userId, 50, `${YEAR}-06-02T05:00:00Z`);
     await tx(m.c.userId, -50, `${YEAR}-06-03T05:00:00Z`, 'REVERSAL', wrong);
-    await tx(m.frozen.userId, 999, `${YEAR}-07-01T05:00:00Z`);
+    await tx(m.frozen.userId, 50, `${YEAR}-07-01T05:00:00Z`);
     await ownerQuery(`UPDATE members SET status = 'FROZEN', status_since = now() WHERE user_id = $1`, [m.frozen.userId]);
+    await tx(m.inactive.userId, 999, `${YEAR}-07-01T05:00:00Z`);
+    await ownerQuery(`UPDATE members SET status = 'INACTIVE', status_since = now() WHERE user_id = $1`, [m.inactive.userId]);
     await tx(m.zero.userId, 40, `${YEAR}-08-01T05:00:00Z`);
     await tx(m.zero.userId, -40, `${YEAR}-08-02T05:00:00Z`, 'MANUAL_ADJUSTMENT');
     await tx(m.opening.userId, 700, `${YEAR}-01-02T05:00:00Z`, 'OPENING');
@@ -48,7 +50,7 @@ describe('yearly DP leaderboard (LB-02)', () => {
     await ownerQuery(`DELETE FROM leaderboard_seasons WHERE season_year = $1`, [YEAR]);
   });
 
-  it('ranks active members by net DP and shares a position on a tie', async () => {
+  it('ranks active and frozen members by net DP and shares a position on a tie', async () => {
     const res = await board(m.a.token);
     expect(res.status).toBe(200);
     const items = res.body.data.items as { position: number; fullName: string; dpTotal: number }[];
@@ -56,13 +58,14 @@ describe('yearly DP leaderboard (LB-02)', () => {
       [1, 'LB a', 300],
       [1, 'LB b', 300],
       [3, 'LB c', 100],
+      [4, 'LB frozen', 50],
     ]);
-    expect(res.body.data.totalRanked).toBe(3);
+    expect(res.body.data.totalRanked).toBe(4);
   });
 
-  it('leaves out frozen members, the opening balance and members whose DP nets to zero', async () => {
+  it('leaves out inactive members, the opening balance and members whose DP nets to zero', async () => {
     const names = ((await board(m.a.token)).body.data.items as { fullName: string }[]).map((i) => i.fullName);
-    expect(names).not.toContain('LB frozen');
+    expect(names).not.toContain('LB inactive');
     expect(names).not.toContain('LB opening');
     expect(names).not.toContain('LB zero');
   });
