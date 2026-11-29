@@ -18,8 +18,17 @@ import type {
   QuietMemberRow,
 } from './membership-lifecycle.repository';
 import type { MembershipRepository } from './membership.repository';
-import { endingOf, formatDmy, inactivityOf, latestDate, periodFrom } from './membership.rules';
-import type { PackageEnding } from './membership.rules';
+import {
+  endingOf,
+  formatDmy,
+  inactivityOf,
+  isEndingSoon,
+  isValid,
+  latestDate,
+  periodFrom,
+  usageOf,
+} from './membership.rules';
+import type { MembershipUsage, PackageEnding } from './membership.rules';
 
 /** Names listed in a staff summary before it switches to "và N người khác". */
 const NAMES_IN_SUMMARY = 5;
@@ -141,6 +150,38 @@ export class MembershipLifecycleService {
       dedupeKey: `inactive:${memberId}:${deadline}`,
     });
     return true;
+  }
+
+  /**
+   * MJOB-04: reminds learners once per package when it is about to end (days or sessions left at
+   * the `membership.remind_*` thresholds). The copy is the tenant's MEMBERSHIP_EXPIRE template.
+   */
+  async runReminder(now: Date = clock.now()): Promise<string[]> {
+    const today = localDate(now);
+    const remindDays = await this.settings.getNumber('membership.remind_days');
+    const remindSessions = await this.settings.getNumber('membership.remind_sessions');
+    const lines: string[] = [];
+    for (const row of await this.repo.reminderCandidates()) {
+      const usage = usageOf(row, today);
+      if (!isValid(usage) || !isEndingSoon(usage, remindDays, remindSessions)) continue;
+      await this.isolated(row.memberId, lines, async () => {
+        const sent = await this.notifier.notifyFromTemplate(
+          row.memberId,
+          NotificationEvent.MEMBERSHIP_EXPIRE,
+          {
+            rank: row.rankName ?? 'Hạng của bạn',
+            days: usage.daysRemaining ?? '',
+            sessions: usage.sessionsRemaining ?? '',
+          },
+          {
+            dedupeKey: `membership-reminder:${row.membershipId}`,
+            payload: { membershipId: row.membershipId },
+          },
+        );
+        if (sent) lines.push(`${row.fullName}: đã nhắc gia hạn (${remainingText(usage)}).`);
+      });
+    }
+    return lines.length > 0 ? lines : ['Không có học viên nào cần nhắc.'];
   }
 
   /** Runs with the member row locked. Null when nothing changed. */
@@ -271,6 +312,13 @@ function anchorOf(m: QuietMemberRow): string {
     m.reopenedAt && localDate(m.reopenedAt),
     m.lastPackageEnd,
   );
+}
+
+function remainingText(u: MembershipUsage): string {
+  const parts: string[] = [];
+  if (u.daysRemaining !== null) parts.push(`còn ${u.daysRemaining} ngày`);
+  if (u.sessionsRemaining !== null) parts.push(`còn ${u.sessionsRemaining} buổi`);
+  return parts.join(', ');
 }
 
 function listNames(names: string[]): string {

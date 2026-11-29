@@ -49,6 +49,17 @@ export interface QuietMemberRow {
   lastPackageEnd: string | null;
 }
 
+/** A running package of an active learner who has not renewed yet. */
+export interface ReminderRow {
+  membershipId: string;
+  memberId: string;
+  fullName: string;
+  rankName: string | null;
+  endDate: string | null;
+  totalSessions: number | null;
+  usedSessions: number;
+}
+
 const AWAITING_COACH = `EXISTS (SELECT 1 FROM attendances a
                                  WHERE a.membership_id = ms.id AND a.attendance_status = 'AWAITING_COACH')`;
 
@@ -157,6 +168,21 @@ export class MembershipLifecycleRepository {
                            WHERE r.user_id = m.user_id AND r.revoked_at IS NULL AND r.role_code <> 'MEMBER')
         ORDER BY m.user_id`,
       [quietSince, timeZone],
+    );
+  }
+
+  /** ACTIVE packages of ACTIVE learners without a queued follow-on. */
+  reminderCandidates(): Promise<ReminderRow[]> {
+    return sql.many<ReminderRow>(
+      `SELECT ms.id AS membership_id, m.user_id AS member_id, u.full_name, r.name_en AS rank_name,
+              to_char(ms.end_date, 'YYYY-MM-DD') AS end_date, ms.total_sessions, ms.used_sessions
+         FROM memberships ms
+         JOIN members m ON m.user_id = ms.member_id
+         JOIN users u ON u.id = m.user_id
+         LEFT JOIN ranks r ON r.id = m.current_rank_id
+        WHERE ms.status = 'ACTIVE' AND m.status = 'ACTIVE' AND m.duplicate_of_member_id IS NULL
+          AND NOT EXISTS (SELECT 1 FROM memberships q WHERE q.member_id = m.user_id AND q.status = 'SCHEDULED')
+        ORDER BY u.full_name, m.user_id`,
     );
   }
 

@@ -385,3 +385,12 @@ Chạy 00:30 hằng ngày, chạy lại không đổi kết quả.
 - Từ ngày hạn: chuyển `INACTIVE` (kênh `BATCH`), học viên nhận `ACCOUNT_INACTIVE`, admin nhận một thông báo tổng. DP, hạng, Marks giữ nguyên.
 - Trong `membership.inactive_warn_days` ngày trước hạn (mặc định 30; 0 = tắt): gửi `INACTIVE_WARNING`, mỗi hạn một lần.
 - Tài khoản đã quá hạn ngay lần chạy đầu tiên bị chuyển luôn, không có cảnh báo trước.
+
+## MJOB-04 — Job nhắc gia hạn (`reminder`)
+
+Chạy 09:00 hằng ngày.
+
+- **Nhắc khi:** học viên `ACTIVE`, gói `ACTIVE` còn hiệu lực, chưa có gói `SCHEDULED`, và còn `<= membership.remind_days` ngày (mặc định 7) **hoặc** còn `<= membership.remind_sessions` buổi (mặc định 2). Cùng quy tắc với `endingSoon` ở MEM-02.
+- **Một lần cho mỗi gói.**
+- Nội dung lấy từ mẫu `MEMBERSHIP_EXPIRE` của tenant (biến `{rank}`, `{days}`, `{sessions}`; `{days}` / `{sessions}` rỗng khi gói không giới hạn). Tắt mẫu thì không gửi. Push đi sau khi transaction commit.
+- `payload = { membershipId }`.

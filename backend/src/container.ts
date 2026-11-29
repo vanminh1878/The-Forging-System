@@ -259,6 +259,12 @@ export function buildContainer(overrides: ContainerOverrides = {}): Container {
     run: ({ now }) => lifecycle.runInactivity(now),
   });
   registerJob({
+    key: 'reminder',
+    name: 'Nhắc gói tập sắp hết hạn',
+    cron: '0 9 * * *',
+    run: ({ now }) => lifecycle.runReminder(now),
+  });
+  registerJob({
     key: 'sessions',
     name: 'Sinh buổi tập từ lịch lớp',
     cron: '10 0 * * *',
