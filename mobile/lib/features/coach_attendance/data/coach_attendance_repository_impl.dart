@@ -1,0 +1,24 @@
+import '../../../core/utils/json_utils.dart';
+import '../../schedule/domain/schedule_dates.dart';
+import '../domain/coach_attendance_repository.dart';
+import '../domain/coach_session.dart';
+import 'coach_attendance_api.dart';
+import 'coach_attendance_dto.dart';
+
+class CoachAttendanceRepositoryImpl implements CoachAttendanceRepository {
+  CoachAttendanceRepositoryImpl(this._api);
+
+  final CoachAttendanceApi _api;
+
+  @override
+  Future<List<CoachSession>> sessionsOfDay(DateTime day) async =>
+      _sessions(view: 'day', day: day);
+
+  Future<List<CoachSession>> _sessions(
+      {required String view, required DateTime day}) async {
+    final envelope = await _api.sessions(view: view, date: isoDay(day));
+    return envelope.dataList
+        .map((x) => coachSessionFromJson(asMap(x)))
+        .toList(growable: false);
+  }
+}

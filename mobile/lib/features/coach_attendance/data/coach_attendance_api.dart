@@ -1,0 +1,12 @@
+import '../../../core/network/api_client.dart';
+
+/// Raw endpoint calls (see docs/api/schedule.md and docs/api/attendance.md).
+class CoachAttendanceApi {
+  CoachAttendanceApi(this._api);
+
+  final ApiClient _api;
+
+  Future<ApiEnvelope> sessions({required String view, required String date}) =>
+      _api.get('/coach/sessions',
+          query: <String, dynamic>{'view': view, 'date': date});
+}

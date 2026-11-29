@@ -6,6 +6,7 @@ import '../../core/widgets/coming_soon_page.dart';
 import '../../features/auth/domain/auth_user.dart';
 import '../../features/class_admin/presentation/screens/class_detail_screen.dart';
 import '../../features/class_admin/presentation/screens/coach_classes_screen.dart';
+import '../../features/coach_attendance/presentation/screens/coach_today_view.dart';
 import '../../features/coach_challenges/presentation/challenge_review_tab.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/notifications/presentation/widgets/notification_bell.dart';
@@ -26,12 +27,7 @@ List<RouteBase> coachRoutes() => <RouteBase>[
             label: 'Hôm nay',
             icon: HvpIcons.calendar,
             activeIcon: HvpIcons.calendarFill,
-            builder: (_) => const ComingSoonPage(
-              title: 'Hôm nay',
-              owner: 'feature: coach_today',
-              icon: HvpIcons.calendar,
-              description: 'Các buổi dạy trong ngày và điểm danh học viên.',
-            ),
+            builder: (_) => const CoachTodayView(),
           ),
           ShellTab(
             path: CoachPaths.classes,
