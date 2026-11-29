@@ -23,4 +23,7 @@ class CoachAttendanceApi {
           String sessionId, String memberId, String note) =>
       _api.put('/coach/sessions/$sessionId/attendances/$memberId/note',
           body: <String, dynamic>{'note': note});
+
+  Future<ApiEnvelope> history(Map<String, dynamic> query) =>
+      _api.get('/coach/attendance-history', query: query);
 }

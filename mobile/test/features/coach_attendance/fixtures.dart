@@ -1,5 +1,6 @@
 import 'package:hvp_forging/features/coach_attendance/domain/coach_attendance_repository.dart';
 import 'package:hvp_forging/features/coach_attendance/domain/coach_session.dart';
+import 'package:hvp_forging/features/coach_attendance/domain/history.dart';
 import 'package:hvp_forging/features/coach_attendance/domain/review.dart';
 import 'package:hvp_forging/features/coach_attendance/domain/roster_member.dart';
 import 'package:hvp_forging/features/schedule/domain/schedule_models.dart';
@@ -100,6 +101,17 @@ class FakeCoachAttendanceRepository implements CoachAttendanceRepository {
   @override
   Future<void> saveNote(String sessionId, String memberId, String note) async {
     noteCalls.add((sessionId, memberId, note));
+  }
+
+  Future<HistoryPage> Function(HistoryQuery query)? onHistory;
+  final List<HistoryQuery> historyCalls = <HistoryQuery>[];
+
+  @override
+  Future<HistoryPage> history(HistoryQuery query) async {
+    historyCalls.add(query);
+    return onHistory == null
+        ? const HistoryPage(items: <HistoryEntry>[])
+        : onHistory!(query);
   }
 
   Future<List<RosterMember>> Function(String sessionId)? onRoster;

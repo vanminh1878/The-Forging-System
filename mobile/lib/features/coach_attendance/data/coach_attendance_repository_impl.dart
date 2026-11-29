@@ -2,6 +2,7 @@ import '../../../core/utils/json_utils.dart';
 import '../../schedule/domain/schedule_dates.dart';
 import '../domain/coach_attendance_repository.dart';
 import '../domain/coach_session.dart';
+import '../domain/history.dart';
 import '../domain/review.dart';
 import '../domain/roster_member.dart';
 import 'coach_attendance_api.dart';
@@ -46,6 +47,19 @@ class CoachAttendanceRepositoryImpl implements CoachAttendanceRepository {
   @override
   Future<void> saveNote(String sessionId, String memberId, String note) async {
     await _api.saveNote(sessionId, memberId, note);
+  }
+
+  @override
+  Future<HistoryPage> history(HistoryQuery query) async {
+    final status = query.status.status;
+    final from = query.from;
+    final to = query.to;
+    return historyPageFromEnvelope(await _api.history(<String, dynamic>{
+      'page': query.page,
+      if (status != null) 'status': status.wire,
+      if (from != null) 'from': isoDay(from),
+      if (to != null) 'to': isoDay(to),
+    }));
   }
 
   Future<List<CoachSession>> _sessions(

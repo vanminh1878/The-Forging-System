@@ -1,7 +1,9 @@
+import '../../../core/network/api_client.dart';
 import '../../../core/utils/json_utils.dart';
 import '../../schedule/domain/schedule_models.dart'
     show SessionStatus, SessionType;
 import '../domain/coach_session.dart';
+import '../domain/history.dart';
 import '../domain/review.dart';
 import '../domain/roster_member.dart';
 
@@ -58,6 +60,43 @@ BulkOutcome bulkOutcomeFromJson(JsonMap j) => BulkOutcome(
         );
       }).toList(growable: false),
     );
+
+HistoryEntry historyEntryFromJson(JsonMap j) {
+  final session = asMap(j['session']);
+  final member = asMap(j['member']);
+  return HistoryEntry(
+    attendanceId: str(j, 'attendanceId'),
+    sessionId: str(session, 'id'),
+    sessionTitle: strOrNull(session, 'title'),
+    startsAt: dateOrNull(session, 'startsAt') ?? _epoch,
+    memberName: str(member, 'fullName'),
+    avatarUrl: strOrNull(member, 'avatarUrl'),
+    status: SessionStatus.parse(strOrNull(j, 'status')),
+    completionPercent:
+        j['completionPercent'] == null ? null : intOf(j, 'completionPercent'),
+    dpAwarded: intOf(j, 'dpAwarded'),
+    marksAwarded: intOf(j, 'marksAwarded'),
+    attitudeReason: strOrNull(j, 'attitudeReason'),
+    coachNote: strOrNull(j, 'coachNote'),
+    confirmedAt: dateOrNull(j, 'confirmedAt') ?? _epoch,
+  );
+}
+
+HistoryPage historyPageFromEnvelope(ApiEnvelope e) {
+  final meta = asMap(e.meta);
+  final totals = asMap(meta['totals']);
+  return HistoryPage(
+    items: e.dataList
+        .map((x) => historyEntryFromJson(asMap(x)))
+        .toList(growable: false),
+    page: intOf(meta, 'page', 1),
+    totalPages: intOf(meta, 'totalPages', 1),
+    total: intOf(meta, 'total'),
+    passed: intOf(totals, 'passed'),
+    dp: intOf(totals, 'dp'),
+    attitude: intOf(totals, 'attitude'),
+  );
+}
 
 CoachSession coachSessionFromJson(JsonMap j) {
   final counts = asMap(j['counts']);

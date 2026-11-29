@@ -1,4 +1,5 @@
 import 'coach_session.dart';
+import 'history.dart';
 import 'review.dart';
 import 'roster_member.dart';
 
@@ -25,4 +26,7 @@ abstract class CoachAttendanceRepository {
   /// `PUT .../attendances/:memberId/note`: works on a passed session too; an
   /// empty text clears the note.
   Future<void> saveNote(String sessionId, String memberId, String note);
+
+  /// `GET /coach/attendance-history`: the reviews I recorded, newest first.
+  Future<HistoryPage> history(HistoryQuery query);
 }
