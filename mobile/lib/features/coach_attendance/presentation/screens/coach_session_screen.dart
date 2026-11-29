@@ -15,6 +15,7 @@ import '../../domain/review.dart';
 import '../../domain/roster_member.dart';
 import '../coach_attendance_providers.dart';
 import '../widgets/bulk_review_sheet.dart';
+import '../widgets/member_review_sheet.dart';
 import '../widgets/roster_tile.dart';
 import '../widgets/selection_bar.dart';
 import '../widgets/session_header_card.dart';
@@ -133,7 +134,13 @@ class CoachSessionScreen extends ConsumerWidget {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: selected == null || block != null
-                          ? RosterTile(member: member)
+                          ? RosterTile(
+                              member: member,
+                              onTap: block != null
+                                  ? null
+                                  : () => reviewMember(context, ref,
+                                      sessionId: sessionId, member: member),
+                            )
                           : RosterTile(
                               member: member,
                               leading: Checkbox(

@@ -36,6 +36,18 @@ class CoachAttendanceRepositoryImpl implements CoachAttendanceRepository {
       }))
           .dataMap);
 
+  @override
+  Future<ReviewOutcome> review(
+          String sessionId, String memberId, ReviewInput input) async =>
+      reviewOutcomeFromJson(
+          (await _api.review(sessionId, memberId, reviewInputToJson(input)))
+              .dataMap);
+
+  @override
+  Future<void> saveNote(String sessionId, String memberId, String note) async {
+    await _api.saveNote(sessionId, memberId, note);
+  }
+
   Future<List<CoachSession>> _sessions(
       {required String view, required DateTime day}) async {
     final envelope = await _api.sessions(view: view, date: isoDay(day));

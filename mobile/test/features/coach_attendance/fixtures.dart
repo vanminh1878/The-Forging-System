@@ -80,6 +80,28 @@ class FakeCoachAttendanceRepository implements CoachAttendanceRepository {
     ]);
   }
 
+  Future<ReviewOutcome> Function(String memberId, ReviewInput input)? onReview;
+  final List<(String, String, ReviewInput)> reviewCalls =
+      <(String, String, ReviewInput)>[];
+  final List<(String, String, String)> noteCalls = <(String, String, String)>[];
+
+  @override
+  Future<ReviewOutcome> review(
+      String sessionId, String memberId, ReviewInput input) async {
+    reviewCalls.add((sessionId, memberId, input));
+    if (onReview != null) return onReview!(memberId, input);
+    return ReviewOutcome(
+        memberId: memberId,
+        status: SessionStatus.confirmedPass,
+        dpAwarded: 55,
+        marksAwarded: 5);
+  }
+
+  @override
+  Future<void> saveNote(String sessionId, String memberId, String note) async {
+    noteCalls.add((sessionId, memberId, note));
+  }
+
   Future<List<RosterMember>> Function(String sessionId)? onRoster;
   int rosterCalls = 0;
 

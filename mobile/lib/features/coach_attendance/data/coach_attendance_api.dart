@@ -15,4 +15,12 @@ class CoachAttendanceApi {
 
   Future<ApiEnvelope> reviewMany(String sessionId, Object body) =>
       _api.post('/coach/sessions/$sessionId/attendances/bulk', body: body);
+
+  Future<ApiEnvelope> review(String sessionId, String memberId, Object body) =>
+      _api.put('/coach/sessions/$sessionId/attendances/$memberId', body: body);
+
+  Future<ApiEnvelope> saveNote(
+          String sessionId, String memberId, String note) =>
+      _api.put('/coach/sessions/$sessionId/attendances/$memberId/note',
+          body: <String, dynamic>{'note': note});
 }

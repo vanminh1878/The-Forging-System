@@ -17,4 +17,12 @@ abstract class CoachAttendanceRepository {
   /// 100 learners; those who cannot be reviewed come back as skipped.
   Future<BulkOutcome> reviewMany(
       String sessionId, List<String> memberIds, ReviewInput input);
+
+  /// `PUT /coach/sessions/:id/attendances/:memberId`: one learner.
+  Future<ReviewOutcome> review(
+      String sessionId, String memberId, ReviewInput input);
+
+  /// `PUT .../attendances/:memberId/note`: works on a passed session too; an
+  /// empty text clears the note.
+  Future<void> saveNote(String sessionId, String memberId, String note);
 }
