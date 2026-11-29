@@ -2,6 +2,8 @@ import { conflict, unprocessable } from '../../common/errors/app-error';
 import { clock } from '../../common/utils/clock';
 import { startOfLocalDay, zonedParts } from '../../common/utils/time';
 import type { AuditService } from '../audit/audit.service';
+import { NotificationEvent } from '../notifications/notification.events';
+import type { NotifierPort } from '../notifications/notification.service';
 import type { LeaderboardRepository, SeasonDetailRow, SeasonPrizeRow } from './leaderboard.repository';
 import { PRIZE_PLACES, prizeFor, rankByDp, samePrizes, seasonBounds, withinTop } from './leaderboard.rules';
 import type { SeasonPrizes } from './leaderboard.rules';
@@ -18,6 +20,15 @@ export interface SeasonConfig {
   /** Winners whose prize has not been handed over yet. */
   pendingCount: number;
 }
+
+/** What closing one season produced, kept for the notifications sent once every write is done. */
+interface ClosedSeason {
+  id: string;
+  year: number;
+  winners: { memberId: string; position: number; dpTotal: number; prize: string | null }[];
+}
+
+const UNANNOUNCED_PRIZE = 'sẽ được thông báo sau';
 
 const prizesOf = (s: SeasonPrizeRow): SeasonPrizes => ({
   top1: s.prizeTop1,
@@ -43,6 +54,7 @@ export class LeaderboardSeasonService {
   constructor(
     private readonly repo: LeaderboardRepository,
     private readonly audit: AuditService,
+    private readonly notifications: NotifierPort,
   ) {}
 
   /** Every season, newest first. */
@@ -89,18 +101,21 @@ export class LeaderboardSeasonService {
    * current year has an ACTIVE season. Safe to run any number of times; a late run catches up.
    */
   async closeEndedSeasons(now: Date = clock.now(), by: string | null = null): Promise<string[]> {
-    const lines: string[] = [];
+    const closed: ClosedSeason[] = [];
     for (const season of await this.repo.lockEndedSeasons(now)) {
-      lines.push(await this.close(season, now, by));
+      closed.push(await this.close(season, now, by));
     }
+    const lines = closed.map((s) => `Chốt mùa giải ${s.year}: ${s.winners.length} người trúng thưởng.`);
     const year = zonedParts(now).year;
     const opened = await this.insertSeason(year, 'ACTIVE');
     if (opened || (await this.repo.activateSeason(year))) lines.push(`Mở mùa giải ${year}.`);
+    // Last on purpose: a push is queued per notification, so nothing that can fail should follow.
+    for (const season of closed) await this.announce(season);
     return lines.length > 0 ? lines : ['Không có mùa giải cần chốt.'];
   }
 
   /** Freezes the winners of one season; places tied on DP all win, even past ten rows. */
-  private async close(season: SeasonPrizeRow, now: Date, by: string | null): Promise<string> {
+  private async close(season: SeasonPrizeRow, now: Date, by: string | null): Promise<ClosedSeason> {
     const ranked = rankByDp(await this.repo.yearlyDpTotals(season.startsAt, season.endsAt));
     const prizes = prizesOf(season);
     const winners = withinTop(ranked, PRIZE_PLACES).map((r) => ({
@@ -120,7 +135,31 @@ export class LeaderboardSeasonService {
       after: { year: season.seasonYear, status: 'CLOSED', totalRanked: ranked.length, winners },
       reason: 'Chốt mùa giải cuối năm',
     });
-    return `Chốt mùa giải ${season.seasonYear}: ${winners.length} người trúng thưởng.`;
+    return { id: season.id, year: season.seasonYear, winners };
+  }
+
+  /** Tells every winner their place and prize, and the admins that prizes are waiting. */
+  private async announce(season: ClosedSeason): Promise<void> {
+    for (const w of season.winners) {
+      await this.notifications.notifyFromTemplate(
+        w.memberId,
+        NotificationEvent.LEADERBOARD_TOP,
+        { year: season.year, position: w.position, dp: w.dpTotal, prize: w.prize ?? UNANNOUNCED_PRIZE },
+        { dedupeKey: `LEADERBOARD_TOP:${season.id}:${w.memberId}`, payload: { seasonYear: season.year } },
+      );
+    }
+    const unannounced = season.winners.filter((w) => w.prize === null).length;
+    const summary =
+      season.winners.length === 0
+        ? 'Không có học viên nào có DP trong mùa.'
+        : `${season.winners.length} học viên trúng thưởng.` +
+          (unannounced > 0 ? ` ${unannounced} người chưa có phần thưởng được cấu hình.` : '');
+    await this.notifications.notifyStaff(
+      'ADMIN',
+      NotificationEvent.LEADERBOARD_CLOSED,
+      `Đã chốt bảng xếp hạng ${season.year}`,
+      summary,
+    );
   }
 
   /** Creates the season of this year or next year; true only when this call inserted it. */

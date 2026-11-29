@@ -55,11 +55,22 @@ describe('leaderboard season closing job (LB-05)', () => {
       `SELECT actor_id, entity_id FROM audit_logs WHERE action = 'LEADERBOARD_SEASON_CLOSED' ORDER BY id`,
     );
 
+  const inbox = () =>
+    ownerQuery<{ user_id: string; title: string; body: string; payload: { seasonYear: number } }>(
+      `SELECT user_id, title, body, payload FROM notifications
+        WHERE event_type = 'LEADERBOARD_TOP' ORDER BY created_at, id`,
+    );
+  const staffInbox = () =>
+    ownerQuery<{ to_role: string; title: string; body: string }>(
+      `SELECT to_role, title, body FROM staff_notifications WHERE event_type = 'LEADERBOARD_CLOSED' ORDER BY id`,
+    );
+
   beforeAll(async () => {
     ctx = await bootTestApp();
     const a = await createStaff({ role: 'ADMIN', fullName: 'LB Admin', phone: nextPhone() });
     adminId = a.userId;
     admin = (await login(ctx.api, a.phone)).token;
+    await ownerQuery(`DELETE FROM staff_notifications WHERE event_type = 'LEADERBOARD_CLOSED'`);
     await ownerQuery(
       `INSERT INTO leaderboard_seasons (tenant_id, season_year, starts_at, ends_at, prize_top1, prize_top2, prize_top3, prize_top10)
        VALUES ($1, $2::int, make_timestamptz($2::int, 1, 1, 0, 0, 0, 'Asia/Ho_Chi_Minh'),
@@ -156,6 +167,25 @@ describe('leaderboard season closing job (LB-05)', () => {
     expect(await closeAudits()).toHaveLength(1);
   });
 
+  it('tells each winner their place and prize once, and the admins once', async () => {
+    const personal = await inbox();
+    expect(personal).toHaveLength(12);
+    expect(new Set(personal.map((n) => n.user_id)).size).toBe(12);
+    expect(personal.find((n) => n.user_id === members[2])).toMatchObject({
+      title: `TOP 3 · THE BOARD ${YEAR}`,
+      body: `Bạn kết thúc mùa ${YEAR} ở hạng 3 với 900 DP. Phần thưởng: Ba.`,
+      payload: { seasonYear: YEAR },
+    });
+    expect(personal.map((n) => n.user_id)).not.toContain(members[12]);
+    expect(await staffInbox()).toEqual([
+      {
+        to_role: 'ADMIN',
+        title: `Đã chốt bảng xếp hạng ${YEAR}`,
+        body: '12 học viên trúng thưởng.',
+      },
+    ]);
+  });
+
   it('catches up after missed days and starts a season prepared ahead, keeping its prizes', async () => {
     await ownerQuery(
       `INSERT INTO leaderboard_seasons (tenant_id, season_year, starts_at, ends_at, status, prize_top1)
@@ -173,6 +203,25 @@ describe('leaderboard season closing job (LB-05)', () => {
     });
     expect(await season(YEAR + 1)).toMatchObject({ status: 'CLOSED', closed_by: null });
     expect(await season(YEAR + 2)).toMatchObject({ status: 'ACTIVE', prize_top1: 'Quà chuẩn bị trước' });
+    // That season had no prize configured.
+    const last = (await inbox()).filter((n) => n.payload.seasonYear === YEAR + 1);
+    expect(last).toHaveLength(1);
+    expect(last[0].body).toContain('Phần thưởng: sẽ được thông báo sau.');
+    expect((await staffInbox()).at(-1)?.body).toBe(
+      '1 học viên trúng thưởng. 1 người chưa có phần thưởng được cấu hình.',
+    );
+  });
+
+  it('skips learners when the template is switched off but still tells the admins', async () => {
+    await ownerQuery(
+      `UPDATE notification_templates SET is_enabled = false WHERE event_type = 'LEADERBOARD_TOP'`,
+    );
+    await dp(members[0], 10, `${YEAR + 2}-03-01T05:00:00Z`);
+    at(`${YEAR + 3}-01-01T00:20:00+07:00`);
+    const before = (await inbox()).length;
+    expect((await run()).body.data.status).toBe('SUCCESS');
+    expect(await inbox()).toHaveLength(before);
+    expect((await staffInbox()).at(-1)?.title).toBe(`Đã chốt bảng xếp hạng ${YEAR + 2}`);
   });
 
   it('is registered to run every day', () => {

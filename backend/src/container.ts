@@ -259,7 +259,7 @@ export function buildContainer(overrides: ContainerOverrides = {}): Container {
   const leaderboardRepository = new LeaderboardRepository();
   const leaderboard = new LeaderboardService(leaderboardRepository);
   services.leaderboard = leaderboard;
-  const leaderboardSeasons = new LeaderboardSeasonService(leaderboardRepository, audit);
+  const leaderboardSeasons = new LeaderboardSeasonService(leaderboardRepository, audit, notifications);
   services.leaderboardSeasons = leaderboardSeasons;
   // Daily, so a server that was down on New Year still closes the season on its next run.
   registerJob({

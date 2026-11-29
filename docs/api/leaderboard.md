@@ -100,3 +100,13 @@ Job `leaderboard-close` ("Chốt mùa bảng xếp hạng DP") chạy **00:20 h�
 - Chạy lại không tạo trùng. Nếu server tắt vào ngày 1/1, lần chạy kế tiếp sẽ chốt bù.
 - Danh sách trúng thưởng tính theo **trạng thái học viên lúc chạy**: ai đã `INACTIVE` lúc đó thì không có.
 - DP được ghi sổ từ 00:00 ngày 1/1 tính cho mùa mới, kể cả khi buổi tập diễn ra trong năm cũ. Dòng đảo giao dịch ghi sau khi chốt không đổi danh sách đã lưu.
+
+## Thông báo khi chốt mùa (LB-06)
+
+| event | Người nhận | Nội dung | `payload` |
+|---|---|---|---|
+| `LEADERBOARD_TOP` | từng học viên trúng thưởng (hộp thư và push) | mẫu sửa được; biến `{year}`, `{position}`, `{dp}`, `{prize}` | `{ "seasonYear": 2026 }` |
+| `LEADERBOARD_CLOSED` | hộp thư admin (kèm push) | số người trúng thưởng và số người chưa có phần thưởng | không |
+
+- Mỗi học viên nhận một lần cho mỗi mùa. Tắt mẫu `LEADERBOARD_TOP` thì học viên không nhận, admin vẫn nhận.
+- Hạng chưa cấu hình phần thưởng thì `{prize}` là "sẽ được thông báo sau".
