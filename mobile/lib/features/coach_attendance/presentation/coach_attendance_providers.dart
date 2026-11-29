@@ -2,6 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/network_providers.dart';
 import '../../auth/presentation/providers/auth_controller.dart';
+import '../../schedule/domain/schedule_dates.dart';
+import '../../schedule/presentation/providers/schedule_providers.dart'
+    show scheduleTodayProvider;
 import '../data/coach_attendance_api.dart';
 import '../data/coach_attendance_repository_impl.dart';
 import '../domain/coach_attendance_repository.dart';
@@ -12,6 +15,32 @@ final coachAttendanceRepositoryProvider = Provider<CoachAttendanceRepository>(
   (ref) => CoachAttendanceRepositoryImpl(
       CoachAttendanceApi(ref.watch(apiClientProvider))),
 );
+
+/// The day picked in the week view; its week is the one on screen.
+class CoachWeekDayNotifier extends Notifier<DateTime> {
+  @override
+  DateTime build() {
+    ref.watch(currentUserIdProvider); // a new account starts on today
+    return ref.watch(scheduleTodayProvider);
+  }
+
+  void select(DateTime day) => state = dateOnly(day);
+
+  /// Previous (-1) or next (+1) week, staying on the same weekday.
+  void shiftWeek(int delta) => state = shiftWeeks(state, delta);
+
+  void goToday() => state = ref.read(scheduleTodayProvider);
+}
+
+final coachWeekDayProvider =
+    NotifierProvider<CoachWeekDayNotifier, DateTime>(CoachWeekDayNotifier.new);
+
+/// My sessions of one week, keyed by its Monday.
+final coachWeekSessionsProvider = FutureProvider.autoDispose
+    .family<List<CoachSession>, DateTime>((ref, monday) {
+  ref.watch(currentUserIdProvider);
+  return ref.watch(coachAttendanceRepositoryProvider).sessionsOfWeek(monday);
+});
 
 /// My sessions of one local day (date-only value).
 final coachDaySessionsProvider =

@@ -35,7 +35,15 @@ CoachSession sampleSession(
 
 class FakeCoachAttendanceRepository implements CoachAttendanceRepository {
   Future<List<CoachSession>> Function(DateTime day)? onDay;
+  Future<List<CoachSession>> Function(DateTime day)? onWeek;
   final List<DateTime> days = <DateTime>[];
+  final List<DateTime> weeks = <DateTime>[];
+
+  @override
+  Future<List<CoachSession>> sessionsOfWeek(DateTime day) async {
+    weeks.add(day);
+    return onWeek == null ? <CoachSession>[] : onWeek!(day);
+  }
 
   @override
   Future<List<CoachSession>> sessionsOfDay(DateTime day) async {

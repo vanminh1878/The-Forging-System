@@ -55,6 +55,13 @@ void main() {
     expect(s.pending, 3);
   });
 
+  test('sessionsOfWeek asks for the week of a day', () async {
+    final (repo, adapter) = _repo((_) => okEnvelope(<Object>[]));
+    expect(await repo.sessionsOfWeek(coachToday), isEmpty);
+    expect(adapter.requests.single.queryParameters,
+        <String, dynamic>{'view': 'week', 'date': '2026-03-04'});
+  });
+
   test('a refusal becomes an ApiException', () async {
     final (repo, _) =
         _repo((_) => errorEnvelope(403, 'FORBIDDEN', 'Không đủ quyền'));

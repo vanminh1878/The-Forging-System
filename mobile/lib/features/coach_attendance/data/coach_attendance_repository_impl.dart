@@ -14,6 +14,10 @@ class CoachAttendanceRepositoryImpl implements CoachAttendanceRepository {
   Future<List<CoachSession>> sessionsOfDay(DateTime day) async =>
       _sessions(view: 'day', day: day);
 
+  @override
+  Future<List<CoachSession>> sessionsOfWeek(DateTime day) async =>
+      _sessions(view: 'week', day: day);
+
   Future<List<CoachSession>> _sessions(
       {required String view, required DateTime day}) async {
     final envelope = await _api.sessions(view: view, date: isoDay(day));
