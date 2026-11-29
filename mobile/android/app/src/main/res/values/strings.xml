@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Notification channel of push messages. Android never lets an app change the importance of an
+         existing channel: a different behaviour needs a new id. -->
+    <string name="push_channel_id" translatable="false">hvp_push</string>
+    <string name="push_channel_name">Thông báo HVP</string>
+    <string name="push_channel_description">Lịch tập, thành tích, quà tặng và việc cần xử lý</string>
+</resources>

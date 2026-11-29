@@ -79,7 +79,9 @@ Khoá sai định dạng thì API dừng ngay lúc khởi động và log ghi `F
 3. Đóng app. Bằng tài khoản coach/admin, **huỷ một buổi tập** của lớp mà học viên đó đang học.
 4. Điện thoại nhận thông báo "BUỔI TẬP BỊ HUỶ"; bấm vào mở app.
 
-Không nhận được thì kiểm tra: quyền thông báo của app trong Cài đặt máy; log API có `push: FCM could not deliver` không; chế độ tiết kiệm pin của máy.
+Không nhận được thì kiểm tra: quyền thông báo của app trong Cài đặt máy; log API có `push: FCM could not deliver` không; chế độ tiết kiệm pin của máy. Server gửi thành công thì không ghi log.
+
+Android: thông báo vào kênh **Thông báo HVP** (mức ưu tiên cao, hiện popup và có tiếng), app tạo kênh này ở lần mở đầu tiên. Nếu tin chỉ nằm im trong thanh thông báo, vào Cài đặt > Ứng dụng > app > Thông báo và kiểm tra kênh đó.
 
 ## 6. Thông báo cập nhật app
 
