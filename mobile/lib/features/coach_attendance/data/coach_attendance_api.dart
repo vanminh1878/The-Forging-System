@@ -12,4 +12,7 @@ class CoachAttendanceApi {
 
   Future<ApiEnvelope> roster(String sessionId) =>
       _api.get('/coach/sessions/$sessionId/roster');
+
+  Future<ApiEnvelope> reviewMany(String sessionId, Object body) =>
+      _api.post('/coach/sessions/$sessionId/attendances/bulk', body: body);
 }

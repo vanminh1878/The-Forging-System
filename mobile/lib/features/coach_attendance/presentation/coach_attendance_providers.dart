@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/network_providers.dart';
+import '../../../core/state/submit_notifier.dart';
 import '../../auth/presentation/providers/auth_controller.dart';
 import '../../schedule/domain/schedule_dates.dart';
 import '../../schedule/presentation/providers/schedule_providers.dart'
@@ -53,6 +54,24 @@ final coachRosterProvider = FutureProvider.autoDispose
 /// The filter of the session screen; each session starts on "all".
 final rosterFilterProvider = StateProvider.autoDispose
     .family<RosterFilter, String>((ref, sessionId) => RosterFilter.all);
+
+/// The learners picked on a session screen; null when not selecting.
+final rosterSelectionProvider = StateProvider.autoDispose
+    .family<Set<String>?, String>((ref, sessionId) => null);
+
+/// Progress and refusal of the review being saved.
+final reviewSubmitProvider =
+    NotifierProvider<SubmitNotifier, SubmitState>(SubmitNotifier.new);
+
+/// The current instant; tests pin it to open or close a session for review.
+final coachClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+/// Reloads everything a review changes.
+void refreshAfterReview(WidgetRef ref, String sessionId) {
+  ref.invalidate(coachRosterProvider(sessionId));
+  ref.invalidate(coachDaySessionsProvider);
+  ref.invalidate(coachWeekSessionsProvider);
+}
 
 /// My sessions of one local day (date-only value).
 final coachDaySessionsProvider =

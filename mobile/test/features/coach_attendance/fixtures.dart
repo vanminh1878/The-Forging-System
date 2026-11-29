@@ -1,5 +1,6 @@
 import 'package:hvp_forging/features/coach_attendance/domain/coach_attendance_repository.dart';
 import 'package:hvp_forging/features/coach_attendance/domain/coach_session.dart';
+import 'package:hvp_forging/features/coach_attendance/domain/review.dart';
 import 'package:hvp_forging/features/coach_attendance/domain/roster_member.dart';
 import 'package:hvp_forging/features/schedule/domain/schedule_models.dart';
 
@@ -59,6 +60,26 @@ RosterMember sampleMember(
     );
 
 class FakeCoachAttendanceRepository implements CoachAttendanceRepository {
+  Future<BulkOutcome> Function(List<String> ids, ReviewInput input)?
+      onReviewMany;
+  final List<(String, List<String>, ReviewInput)> bulkCalls =
+      <(String, List<String>, ReviewInput)>[];
+
+  @override
+  Future<BulkOutcome> reviewMany(
+      String sessionId, List<String> memberIds, ReviewInput input) async {
+    bulkCalls.add((sessionId, memberIds, input));
+    if (onReviewMany != null) return onReviewMany!(memberIds, input);
+    return BulkOutcome(<BulkItem>[
+      for (final id in memberIds)
+        BulkItem(
+          memberId: id,
+          outcome:
+              ReviewOutcome(memberId: id, status: SessionStatus.confirmedPass),
+        ),
+    ]);
+  }
+
   Future<List<RosterMember>> Function(String sessionId)? onRoster;
   int rosterCalls = 0;
 

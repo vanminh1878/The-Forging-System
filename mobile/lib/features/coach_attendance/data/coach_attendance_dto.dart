@@ -2,6 +2,7 @@ import '../../../core/utils/json_utils.dart';
 import '../../schedule/domain/schedule_models.dart'
     show SessionStatus, SessionType;
 import '../domain/coach_session.dart';
+import '../domain/review.dart';
 import '../domain/roster_member.dart';
 
 final DateTime _epoch = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
@@ -19,6 +20,43 @@ RosterMember rosterMemberFromJson(JsonMap j) => RosterMember(
           j['completionPercent'] == null ? null : intOf(j, 'completionPercent'),
       dpAwarded: intOf(j, 'dpAwarded'),
       coachNote: strOrNull(j, 'coachNote'),
+    );
+
+/// Body of a verdict; absent fields are left out, not sent as null.
+JsonMap reviewInputToJson(ReviewInput input) => <String, dynamic>{
+      'present': input.present,
+      if (input.completionPercent != null)
+        'completionPercent': input.completionPercent,
+      if (input.attitudeReason != null) ...<String, dynamic>{
+        'attitude': true,
+        'attitudeReason': input.attitudeReason,
+      },
+      if (input.note != null) 'note': input.note,
+    };
+
+ReviewOutcome reviewOutcomeFromJson(JsonMap j) => ReviewOutcome(
+      memberId: str(j, 'memberId'),
+      status: SessionStatus.parse(strOrNull(j, 'status')),
+      dpAwarded: intOf(j, 'dpAwarded'),
+      marksAwarded: intOf(j, 'marksAwarded'),
+      attitudeGranted: boolOf(j, 'attitudeGranted'),
+      sessionRefunded: boolOf(j, 'sessionRefunded'),
+      warnings: asList(j['warnings'])
+          .map((w) => str(asMap(w), 'message'))
+          .where((m) => m.isNotEmpty)
+          .toList(growable: false),
+    );
+
+BulkOutcome bulkOutcomeFromJson(JsonMap j) => BulkOutcome(
+      asList(j['results']).map((x) {
+        final item = asMap(x);
+        final review = item['review'];
+        return BulkItem(
+          memberId: str(item, 'memberId'),
+          outcome: review == null ? null : reviewOutcomeFromJson(asMap(review)),
+          error: strOrNull(asMap(item['error']), 'message'),
+        );
+      }).toList(growable: false),
     );
 
 CoachSession coachSessionFromJson(JsonMap j) {
