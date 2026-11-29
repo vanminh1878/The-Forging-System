@@ -5,12 +5,13 @@ import { requireAuth, requireRoles } from '../../common/middlewares/auth.middlew
 import { validate } from '../../common/middlewares/validate.middleware';
 import { RoleGroup } from '../../shared/roles';
 import type { AttendanceService } from './attendance.service';
-import { reviewBody } from './attendance.validation';
-import type { ReviewInput } from './attendance.validation';
+import { bulkReviewBody, reviewBody } from './attendance.validation';
+import type { BulkReviewInput, ReviewInput } from './attendance.validation';
 
-const params = z.object({ sessionId: z.string().uuid(), memberId: z.string().uuid() });
+const sessionParams = z.object({ sessionId: z.string().uuid() });
+const params = sessionParams.extend({ memberId: z.string().uuid() });
 
-/** Coach attendance review (ATT-03, ATT-04): always limited to sessions where the caller is the session's coach. */
+/** Coach attendance review (ATT-03..05): always limited to sessions where the caller is the session's coach. */
 export function attendanceRoutes(service: AttendanceService): Router {
   const r = Router();
   r.use(requireAuth);
@@ -28,6 +29,15 @@ export function attendanceRoutes(service: AttendanceService): Router {
           req.body as ReviewInput,
         ),
       ),
+    ),
+  );
+
+  r.post(
+    '/coach/sessions/:sessionId/attendances/bulk',
+    requireRoles(...RoleGroup.COACHES),
+    validate({ params: sessionParams, body: bulkReviewBody }),
+    handle(async (req) =>
+      ok(await service.reviewMany(authOf(req).userId, req.params.sessionId, req.body as BulkReviewInput)),
     ),
   );
   return r;

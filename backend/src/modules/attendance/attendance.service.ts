@@ -2,6 +2,7 @@ import { AppError, conflict, notFound, unprocessable } from '../../common/errors
 import { clock } from '../../common/utils/clock';
 import { localDate, monthStartOf, startOfLocalDay } from '../../common/utils/time';
 import { env } from '../../config/env';
+import { db } from '../../db/database';
 import type { MembershipPort } from '../../shared/ports';
 import type { AuditService } from '../audit/audit.service';
 import { NotificationEvent } from '../notifications/notification.events';
@@ -18,7 +19,7 @@ import {
   sessionDp,
 } from './attendance.rules';
 import type { ReviewRefusal, ReviewVerdict, SessionCharge } from './attendance.rules';
-import type { ReviewInput } from './attendance.validation';
+import type { BulkReviewInput, ReviewInput } from './attendance.validation';
 
 export type ReviewWarningCode =
   | 'DAILY_LIMIT_REACHED'
@@ -59,6 +60,25 @@ export interface ReviewResult {
   warnings: ReviewWarning[];
 }
 
+export type BulkReviewItem =
+  | { memberId: string; outcome: 'REVIEWED'; review: ReviewResult }
+  | { memberId: string; outcome: 'SKIPPED'; error: { code: string; message: string } };
+
+export interface BulkReviewResult {
+  sessionId: string;
+  /** In the order the members were sent. */
+  results: BulkReviewItem[];
+  summary: { total: number; reviewed: number; skipped: number };
+}
+
+/** Refusals that concern one learner only: the rest of the batch goes on. Anything else aborts it. */
+const SKIPPABLE = new Set([
+  'MEMBER_NOT_IN_SESSION',
+  'ATTENDANCE_ALREADY_PASSED',
+  'ATTENDANCE_NOT_CHECKED_IN',
+  'MEMBERSHIP_NOT_USABLE',
+]);
+
 /** What a passed session earns. */
 interface Grade {
   completedOn: string;
@@ -82,7 +102,7 @@ const refusal = (reason: ReviewRefusal): AppError =>
 
 const titleOf = (session: ReviewSessionRow): string => session.title ?? 'Buổi tập';
 
-/** ATT-03 / ATT-04: the coach of a session records who was there and how much of it they completed. */
+/** ATT-03..05: the coach of a session records who was there and how much of it they completed. */
 export class AttendanceService {
   constructor(
     private readonly repo: AttendanceRepository,
@@ -101,6 +121,35 @@ export class AttendanceService {
   ): Promise<ReviewResult> {
     const session = await this.reviewableSession(coachId, sessionId);
     return this.reviewMember(coachId, session, memberId, input);
+  }
+
+  /**
+   * The same verdict for several learners, in one transaction. A learner who cannot be reviewed is
+   * rolled back to a savepoint and reported; an unexpected error rolls the whole batch back.
+   */
+  async reviewMany(coachId: string, sessionId: string, input: BulkReviewInput): Promise<BulkReviewResult> {
+    const session = await this.reviewableSession(coachId, sessionId);
+    const { memberIds, ...verdict } = input;
+    if (verdict.attitude) await this.repo.lockCoachGrants(coachId);
+
+    const done = new Map<string, BulkReviewItem>();
+    // One lock order for every batch, so overlapping batches wait for each other instead of deadlocking.
+    for (const memberId of [...memberIds].sort()) {
+      try {
+        const review = await db.nested(() => this.reviewMember(coachId, session, memberId, verdict));
+        done.set(memberId, { memberId, outcome: 'REVIEWED', review });
+      } catch (err) {
+        if (!(err instanceof AppError && SKIPPABLE.has(err.code))) throw err;
+        done.set(memberId, { memberId, outcome: 'SKIPPED', error: { code: err.code, message: err.message } });
+      }
+    }
+    const results = memberIds.map((id) => done.get(id) as BulkReviewItem);
+    const reviewed = results.filter((r) => r.outcome === 'REVIEWED').length;
+    return {
+      sessionId,
+      results,
+      summary: { total: results.length, reviewed, skipped: results.length - reviewed },
+    };
   }
 
   private async reviewMember(

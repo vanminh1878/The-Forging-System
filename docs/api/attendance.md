@@ -7,6 +7,7 @@ Danh sách buổi và học viên của Coach xem [`schedule.md`](schedule.md) (
 | Việc | API | Ai |
 |---|---|---|
 | Chấm một học viên của buổi (ATT-03, ATT-04) | `PUT /coach/sessions/:sessionId/attendances/:memberId` | Coach của buổi |
+| Chấm nhiều học viên một lần (ATT-05) | `POST /coach/sessions/:sessionId/attendances/bulk` | Coach của buổi |
 
 ## Chấm một học viên
 
@@ -113,3 +114,32 @@ Chỉ buổi `CONFIRMED_PASS` mới phát sinh điểm.
 | 422 | `SESSION_NOT_STARTED` | Chưa đến giờ bắt đầu |
 | 422 | `SESSION_CANCELLED` | Buổi đã huỷ |
 | 422 | `MEMBERSHIP_NOT_USABLE` | Sửa vắng thành có mặt nhưng gói đã hết hạn hoặc hết lượt |
+
+## Chấm hàng loạt
+
+`POST /coach/sessions/:sessionId/attendances/bulk`
+
+```json
+{ "memberIds": ["…", "…"], "present": true, "completionPercent": 80, "note": "Buổi tốt" }
+```
+
+`memberIds`: 1–100 UUID, không trùng. Các field còn lại giống chấm một học viên và áp dụng **chung** cho cả danh sách (kể cả `attitude`). Quyền, thời điểm và cách tính điểm cũng giống.
+
+**200**
+
+```json
+{ "data": {
+  "sessionId": "…",
+  "results": [
+    { "memberId": "…", "outcome": "REVIEWED", "review": { "status": "CONFIRMED_PASS", "dpAwarded": 55, "warnings": [] } },
+    { "memberId": "…", "outcome": "SKIPPED", "error": { "code": "ATTENDANCE_NOT_CHECKED_IN", "message": "…" } }
+  ],
+  "summary": { "total": 2, "reviewed": 1, "skipped": 1 }
+} }
+```
+
+- `results` theo đúng thứ tự `memberIds`; `review` có cùng dạng với `data` của API chấm một học viên.
+- Học viên không chấm được bị **bỏ qua**, không thay đổi gì của họ, những người khác vẫn được lưu: `MEMBER_NOT_IN_SESSION`, `ATTENDANCE_ALREADY_PASSED`, `ATTENDANCE_NOT_CHECKED_IN`, `MEMBERSHIP_NOT_USABLE`.
+- Lỗi khác (buổi không phải của mình, chưa bắt đầu, đã huỷ, lỗi hệ thống) làm **cả lô** thất bại, không lưu gì.
+- Gửi lại cùng một lô không cộng điểm lần nữa.
+- Khi trao thái độ mà Coach sắp hết lượt: một số người được trao, số còn lại có cảnh báo `COACH_ATTITUDE_LIMIT`.

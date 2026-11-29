@@ -39,3 +39,19 @@ export function checkReview(body: ReviewShape, ctx: z.RefinementCtx): void {
 export const reviewBody = z.object(reviewFields).superRefine(checkReview);
 
 export type ReviewInput = z.infer<typeof reviewBody>;
+
+const MEMBERS_MESSAGE = 'Chọn từ 1 đến 100 học viên.';
+
+/** One verdict for several learners of the same session (ATT-05). */
+export const bulkReviewBody = z
+  .object({
+    ...reviewFields,
+    memberIds: z
+      .array(z.string().uuid(), { required_error: MEMBERS_MESSAGE, invalid_type_error: MEMBERS_MESSAGE })
+      .min(1, MEMBERS_MESSAGE)
+      .max(100, MEMBERS_MESSAGE)
+      .refine((ids) => new Set(ids).size === ids.length, 'Danh sách học viên bị trùng.'),
+  })
+  .superRefine(checkReview);
+
+export type BulkReviewInput = z.infer<typeof bulkReviewBody>;
