@@ -104,6 +104,8 @@ const refusal = (reason: ReviewRefusal): AppError =>
         'ATTENDANCE_NOT_CHECKED_IN',
       );
 
+const notOnRoster = () => new AppError(404, 'MEMBER_NOT_IN_SESSION', 'Học viên không thuộc buổi tập này.');
+
 const titleOf = (session: ReviewSessionRow): string => session.title ?? 'Buổi tập';
 
 /** ATT-03..05: the coach of a session records who was there and how much of it they completed. */
@@ -125,6 +127,36 @@ export class AttendanceService {
   ): Promise<ReviewResult> {
     const session = await this.reviewableSession(coachId, sessionId);
     return this.reviewMember(coachId, session, memberId, input);
+  }
+
+  /**
+   * ATT-08: edits the coach's note without touching the verdict or the points, so it also works on a
+   * passed session. Only for a learner who checked in or was already reviewed.
+   */
+  async updateNote(coachId: string, sessionId: string, memberId: string, input: string) {
+    await this.reviewableSession(coachId, sessionId);
+    if (!(await this.repo.onRoster(sessionId, memberId, env.APP_TIMEZONE))) throw notOnRoster();
+    const before = await this.repo.lock(sessionId, memberId);
+    if (!before || before.attendanceStatus === 'UPCOMING') {
+      throw unprocessable(
+        'Chỉ ghi chú được cho học viên đã check-in hoặc đã được chấm.',
+        'ATTENDANCE_NOT_REVIEWED',
+      );
+    }
+    const note = nextNote(before.coachNote, input);
+    if (note !== before.coachNote) {
+      await this.repo.saveNote(before.id, note);
+      await this.audit.record({
+        actorId: coachId,
+        action: 'ATTENDANCE_NOTE_UPDATED',
+        entityType: 'ATTENDANCE',
+        entityId: before.id,
+        before: { coachNote: before.coachNote },
+        after: { coachNote: note },
+        reason: 'Coach cập nhật ghi chú buổi tập',
+      });
+    }
+    return { attendanceId: before.id, sessionId, memberId, coachNote: note };
   }
 
   /**
@@ -162,9 +194,7 @@ export class AttendanceService {
     memberId: string,
     input: ReviewInput,
   ): Promise<ReviewResult> {
-    if (!(await this.repo.onRoster(session.id, memberId, env.APP_TIMEZONE))) {
-      throw new AppError(404, 'MEMBER_NOT_IN_SESSION', 'Học viên không thuộc buổi tập này.');
-    }
+    if (!(await this.repo.onRoster(session.id, memberId, env.APP_TIMEZONE))) throw notOnRoster();
     await this.repo.ensureRow(session.id, memberId);
     // Taken before any row lock so that two requests of the same coach cannot deadlock.
     if (input.attitude) await this.repo.lockCoachGrants(coachId);

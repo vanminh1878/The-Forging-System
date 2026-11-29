@@ -4,6 +4,12 @@ import { paginationQuery } from '../../common/http/pagination';
 const PRESENT_MESSAGE = 'Vui lòng chọn có mặt hoặc vắng.';
 const PERCENT_MESSAGE = 'Vui lòng nhập % hoàn thành từ 0 đến 100.';
 const REASON_MESSAGE = 'Vui lòng nhập lý do (tối đa 200 ký tự).';
+const NOTE_MAX_MESSAGE = 'Ghi chú tối đa 500 ký tự.';
+const NOTE_MESSAGE = 'Vui lòng nhập ghi chú (để trống nếu muốn xoá).';
+const coachNote = z
+  .string({ required_error: NOTE_MESSAGE, invalid_type_error: NOTE_MESSAGE })
+  .trim()
+  .max(500, NOTE_MAX_MESSAGE);
 
 export const reviewFields = {
   present: z.boolean({ required_error: PRESENT_MESSAGE, invalid_type_error: PRESENT_MESSAGE }),
@@ -15,8 +21,11 @@ export const reviewFields = {
     .optional(),
   attitude: z.boolean().optional(),
   attitudeReason: z.string().trim().max(200, REASON_MESSAGE).optional(),
-  note: z.string().trim().max(500, 'Ghi chú tối đa 500 ký tự.').optional(),
+  note: coachNote.optional(),
 };
+
+/** ATT-08: the note alone, also after the session was confirmed. An empty text clears it. */
+export const noteBody = z.object({ note: coachNote });
 
 interface ReviewShape {
   present: boolean;
@@ -80,3 +89,5 @@ const periodQuery = <T extends [string, ...string[]]>(statuses: T) =>
     });
 
 export const historyQuery = periodQuery(['CONFIRMED_PASS', 'CONFIRMED_FAIL', 'ABSENT']);
+
+export const workLogQuery = periodQuery(['AWAITING_COACH', 'CONFIRMED_PASS', 'CONFIRMED_FAIL', 'ABSENT']);

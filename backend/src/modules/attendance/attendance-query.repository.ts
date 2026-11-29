@@ -51,6 +51,39 @@ const HISTORY_FROM = `attendances a
    AND ($3::timestamptz IS NULL OR a.confirmed_at < $3)
    AND ($4::text IS NULL OR a.attendance_status = $4)`;
 
+export interface WorkLogRow {
+  attendanceId: string;
+  sessionId: string;
+  sessionTitle: string | null;
+  sessionType: string;
+  isExam: boolean;
+  startsAt: Date;
+  endsAt: Date;
+  branchId: string;
+  branchName: string;
+  coachId: string;
+  coachName: string;
+  lessonPlanId: string | null;
+  lessonPlanTitle: string | null;
+  status: string;
+  checkinAt: Date | null;
+  completionPercent: number | null;
+  dpAwarded: number;
+  marksAwarded: number;
+  attitudeGranted: boolean;
+  attitudeReason: string | null;
+  coachNote: string | null;
+  confirmedAt: Date | null;
+}
+
+// $1 member, $2 from, $3 until, $4 status. A registration nobody has acted on is not training history.
+const WORK_LOG_FROM = `attendances a
+  JOIN sessions s ON s.id = a.session_id
+ WHERE a.member_id = $1 AND a.attendance_status <> 'UPCOMING'
+   AND ($2::timestamptz IS NULL OR s.starts_at >= $2)
+   AND ($3::timestamptz IS NULL OR s.starts_at < $3)
+   AND ($4::text IS NULL OR a.attendance_status = $4)`;
+
 const params = (ownerId: string, f: PeriodFilter) => [ownerId, f.from, f.until, f.status];
 
 /** Read side of the attendance module. */
@@ -75,6 +108,33 @@ export class AttendanceQueryRepository {
 
   async historyTotals(coachId: string, f: PeriodFilter): Promise<AttendanceTotals> {
     const row = await sql.one<AttendanceTotals>(`SELECT ${TOTALS} FROM ${HISTORY_FROM}`, params(coachId, f));
+    return row as AttendanceTotals;
+  }
+
+  workLog(memberId: string, f: PeriodFilter, limit: number, offset: number): Promise<WorkLogRow[]> {
+    return sql.many(
+      `SELECT w.*, b.name AS branch_name, u.full_name AS coach_name, lp.title AS lesson_plan_title
+         FROM (SELECT a.id AS attendance_id, s.id AS session_id, s.title AS session_title,
+                      s.session_type_code AS session_type, s.is_exam, s.starts_at, s.ends_at, s.branch_id, s.coach_id,
+                      s.lesson_plan_id, a.attendance_status AS status, a.checkin_at, a.completion_percent,
+                      a.dp_awarded, a.marks_awarded, a.attitude_granted, a.attitude_reason, a.coach_note,
+                      a.confirmed_at
+                 FROM ${WORK_LOG_FROM}
+                ORDER BY s.starts_at DESC, a.id
+                LIMIT $5 OFFSET $6) w
+         JOIN branches b ON b.id = w.branch_id
+         JOIN users u ON u.id = w.coach_id
+         LEFT JOIN lesson_plans lp ON lp.id = w.lesson_plan_id
+        ORDER BY w.starts_at DESC, w.attendance_id`,
+      [...params(memberId, f), limit, offset],
+    );
+  }
+
+  async workLogTotals(memberId: string, f: PeriodFilter): Promise<AttendanceTotals> {
+    const row = await sql.one<AttendanceTotals>(
+      `SELECT ${TOTALS} FROM ${WORK_LOG_FROM}`,
+      params(memberId, f),
+    );
     return row as AttendanceTotals;
   }
 }

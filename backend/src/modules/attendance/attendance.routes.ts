@@ -4,10 +4,10 @@ import { authOf, handle, ok } from '../../common/http/handler';
 import { toPage } from '../../common/http/pagination';
 import { requireAuth, requireRoles } from '../../common/middlewares/auth.middleware';
 import { validate } from '../../common/middlewares/validate.middleware';
-import { RoleGroup } from '../../shared/roles';
+import { Role, RoleGroup } from '../../shared/roles';
 import type { AttendanceService } from './attendance.service';
 import type { AttendanceQueryService } from './attendance-query.service';
-import { bulkReviewBody, historyQuery, reviewBody } from './attendance.validation';
+import { bulkReviewBody, historyQuery, noteBody, reviewBody, workLogQuery } from './attendance.validation';
 import type { BulkReviewInput, ReviewInput } from './attendance.validation';
 
 const sessionParams = z.object({ sessionId: z.string().uuid() });
@@ -27,6 +27,33 @@ export function attendanceRoutes(service: AttendanceService, queries: Attendance
       const { items, meta } = await queries.coachHistory(authOf(req).userId, q, toPage(q));
       return ok(items, meta);
     }),
+  );
+
+  r.get(
+    '/me/work-log',
+    requireRoles(Role.MEMBER),
+    validate({ query: workLogQuery }),
+    handle(async (req) => {
+      const q = req.query as unknown as z.infer<typeof workLogQuery>;
+      const { items, meta } = await queries.workLog(authOf(req).userId, q, toPage(q));
+      return ok(items, meta);
+    }),
+  );
+
+  r.put(
+    '/coach/sessions/:sessionId/attendances/:memberId/note',
+    requireRoles(...RoleGroup.COACHES),
+    validate({ params, body: noteBody }),
+    handle(async (req) =>
+      ok(
+        await service.updateNote(
+          authOf(req).userId,
+          req.params.sessionId,
+          req.params.memberId,
+          (req.body as z.infer<typeof noteBody>).note,
+        ),
+      ),
+    ),
   );
 
   r.put(

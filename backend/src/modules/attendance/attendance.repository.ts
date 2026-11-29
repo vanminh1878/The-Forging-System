@@ -164,6 +164,13 @@ export class AttendanceRepository {
     );
   }
 
+  saveNote(attendanceId: string, note: string | null): Promise<ReviewRow | null> {
+    return sql.one(
+      `UPDATE attendances SET coach_note = $2, updated_at = now() WHERE id = $1 RETURNING ${COLUMNS}`,
+      [attendanceId, note],
+    );
+  }
+
   touchCompletedSession(memberId: string, sessionStart: Date): Promise<number> {
     return sql.exec(
       `UPDATE members

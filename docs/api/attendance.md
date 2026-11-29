@@ -9,6 +9,8 @@ Danh sách buổi và học viên của Coach xem [`schedule.md`](schedule.md) (
 | Chấm một học viên của buổi (ATT-03, ATT-04) | `PUT /coach/sessions/:sessionId/attendances/:memberId` | Coach của buổi |
 | Chấm nhiều học viên một lần (ATT-05) | `POST /coach/sessions/:sessionId/attendances/bulk` | Coach của buổi |
 | Lịch sử xác nhận (ATT-07) | `GET /coach/attendance-history` | Coach |
+| Nhật ký tập luyện của học viên (ATT-08) | `GET /me/work-log` | Học viên |
+| Sửa ghi chú của Coach (ATT-08) | `PUT /coach/sessions/:sessionId/attendances/:memberId/note` | Coach của buổi |
 
 ## Chấm một học viên
 
@@ -188,3 +190,44 @@ Thử thách đang mở, hoàn thành bằng điểm danh (`completionMethod: AT
 - Mỗi học viên của một buổi là một dòng, theo trạng thái **hiện tại** (chấm lại thì dòng được cập nhật, không thêm dòng).
 - `meta.totals` tính trên **toàn bộ** kết quả lọc, không chỉ trang đang xem.
 - Lỗi: 400 `VALIDATION_ERROR`, 401, 403.
+
+## Nhật ký tập luyện của học viên (ATT-08)
+
+`GET /me/work-log`: lịch sử tập của chính học viên, buổi mới nhất trước. Quyền: học viên. Gồm các buổi đã check-in hoặc đã được chấm; buổi mới đăng ký, chưa có gì xảy ra thì không hiện (xem ở lịch).
+
+| Query | Mặc định | Ghi chú |
+|---|---|---|
+| `from`, `to` | không lọc | Ngày địa phương `YYYY-MM-DD` của **buổi tập**, tính cả hai đầu |
+| `status` | không lọc | `AWAITING_COACH`, `CONFIRMED_PASS`, `CONFIRMED_FAIL`, `ABSENT` |
+| `page`, `limit` | 1, 20 | `limit` tối đa 100 |
+
+```json
+{ "data": [ {
+  "attendanceId": "…",
+  "session": { "id": "…", "title": "Boxing tối", "sessionType": "GROUP", "isExam": false, "date": "2026-11-02",
+               "startsAt": "…", "endsAt": "…", "branch": { "id": "…", "name": "…" },
+               "coach": { "id": "…", "fullName": "…" }, "lessonPlan": { "id": "…", "title": "…" } },
+  "status": "CONFIRMED_PASS", "checkinAt": "…", "completionPercent": 90,
+  "dpAwarded": 60, "marksAwarded": 10, "attitudeGranted": true, "attitudeReason": "Chủ động",
+  "coachNote": "Thủ tốt", "confirmedAt": "…"
+} ],
+  "meta": { "page": 1, "limit": 20, "total": 1, "totalPages": 1,
+            "totals": { "passed": 1, "dp": 60, "marks": 10, "attitude": 1 } } }
+```
+
+- `lessonPlan` là `null` khi buổi không gắn giáo án. `confirmedAt` là `null` khi còn chờ Coach.
+- `meta.totals` tính trên toàn bộ kết quả lọc.
+
+## Ghi chú của Coach (ATT-08)
+
+`PUT /coach/sessions/:sessionId/attendances/:memberId/note`
+
+```json
+{ "note": "Tiến bộ rõ rệt" }
+```
+
+- `note` bắt buộc, tối đa 500 ký tự, được trim; gửi `""` để xoá.
+- Chỉ Coach của buổi; từ giờ bắt đầu; buổi không bị huỷ; học viên đã check-in hoặc đã được chấm.
+- Sửa được **cả khi buổi đã Đạt**; không đổi trạng thái, điểm hay lượt tập. Không gửi thông báo. Thay đổi ghi audit `ATTENDANCE_NOTE_UPDATED`.
+- **200:** `{ "data": { "attendanceId", "sessionId", "memberId", "coachNote" } }`.
+- Lỗi: 400 `VALIDATION_ERROR`; 401; 403; 404 `NOT_FOUND` / `MEMBER_NOT_IN_SESSION`; 422 `ATTENDANCE_NOT_REVIEWED`, `SESSION_NOT_STARTED`, `SESSION_CANCELLED`.

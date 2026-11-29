@@ -1,7 +1,12 @@
 import { pageMeta } from '../../common/http/pagination';
 import type { Page } from '../../common/http/pagination';
-import { addDays, startOfLocalDay } from '../../common/utils/time';
-import type { AttendanceQueryRepository, HistoryRow, PeriodFilter } from './attendance-query.repository';
+import { addDays, localDate, startOfLocalDay } from '../../common/utils/time';
+import type {
+  AttendanceQueryRepository,
+  HistoryRow,
+  PeriodFilter,
+  WorkLogRow,
+} from './attendance-query.repository';
 
 export interface PeriodQuery {
   /** Local calendar dates, both included. */
@@ -38,6 +43,31 @@ const toHistoryItem = (r: HistoryRow) => ({
   confirmedAt: r.confirmedAt,
 });
 
+const toWorkLogItem = (r: WorkLogRow) => ({
+  attendanceId: r.attendanceId,
+  session: {
+    id: r.sessionId,
+    title: r.sessionTitle,
+    sessionType: r.sessionType,
+    isExam: r.isExam,
+    date: localDate(r.startsAt),
+    startsAt: r.startsAt,
+    endsAt: r.endsAt,
+    branch: { id: r.branchId, name: r.branchName },
+    coach: { id: r.coachId, fullName: r.coachName },
+    lessonPlan: r.lessonPlanId ? { id: r.lessonPlanId, title: r.lessonPlanTitle } : null,
+  },
+  status: r.status,
+  checkinAt: r.checkinAt,
+  completionPercent: r.completionPercent,
+  dpAwarded: r.dpAwarded,
+  marksAwarded: r.marksAwarded,
+  attitudeGranted: r.attitudeGranted,
+  attitudeReason: r.attitudeReason,
+  coachNote: r.coachNote,
+  confirmedAt: r.confirmedAt,
+});
+
 export class AttendanceQueryService {
   constructor(private readonly repo: AttendanceQueryRepository) {}
 
@@ -50,5 +80,16 @@ export class AttendanceQueryService {
     ]);
     const { total, ...sums } = totals;
     return { items: rows.map(toHistoryItem), meta: { ...pageMeta(page, total), totals: sums } };
+  }
+
+  /** ATT-08: the learner's training history (checked in or reviewed), latest session first. */
+  async workLog(memberId: string, query: PeriodQuery, page: Page) {
+    const filter = periodOf(query);
+    const [rows, totals] = await Promise.all([
+      this.repo.workLog(memberId, filter, page.limit, page.offset),
+      this.repo.workLogTotals(memberId, filter),
+    ]);
+    const { total, ...sums } = totals;
+    return { items: rows.map(toWorkLogItem), meta: { ...pageMeta(page, total), totals: sums } };
   }
 }
