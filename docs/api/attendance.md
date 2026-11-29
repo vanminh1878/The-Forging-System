@@ -231,3 +231,17 @@ Thử thách đang mở, hoàn thành bằng điểm danh (`completionMethod: AT
 - Sửa được **cả khi buổi đã Đạt**; không đổi trạng thái, điểm hay lượt tập. Không gửi thông báo. Thay đổi ghi audit `ATTENDANCE_NOTE_UPDATED`.
 - **200:** `{ "data": { "attendanceId", "sessionId", "memberId", "coachNote" } }`.
 - Lỗi: 400 `VALIDATION_ERROR`; 401; 403; 404 `NOT_FOUND` / `MEMBER_NOT_IN_SESSION`; 422 `ATTENDANCE_NOT_REVIEWED`, `SESSION_NOT_STARTED`, `SESSION_CANCELLED`.
+
+## Màn hình trong app (ATT-09 → ATT-16)
+
+| Màn | Đường dẫn | Dùng API |
+|---|---|---|
+| Coach, tab Hôm nay: "Hôm nay" và "Lịch tuần" | `/coach/today` | `GET /coach/sessions?view=day|week` |
+| Coach, buổi tập: danh sách, lọc, chọn nhiều, form đánh giá, sửa ghi chú | `/coach/sessions/:id?date=` | `GET .../roster`, `PUT .../attendances/:memberId`, `POST .../bulk`, `PUT .../note` |
+| Coach, tab Lịch sử | `/coach/history` | `GET /coach/attendance-history` |
+| Học viên, Nhật ký tập luyện (mở từ Hồ sơ) | `/student/work-log` | `GET /me/work-log` |
+| Học viên, "Kết quả buổi tập" trong chi tiết buổi | `/student/sessions/:id` | `GET /me/work-log?from=&to=` (ngày của buổi) |
+
+- Trước giờ bắt đầu và với buổi đã huỷ, app không cho đánh giá (máy chủ vẫn là nơi quyết định cuối cùng).
+- Học viên chưa check-in chỉ chọn được "Vắng mặt". Buổi đã Đạt chỉ sửa được ghi chú.
+- Chấm hàng loạt luôn hỏi xác nhận; học viên bị bỏ qua và cảnh báo được liệt kê sau khi lưu.
