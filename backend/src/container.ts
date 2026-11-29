@@ -260,7 +260,14 @@ export function buildContainer(overrides: ContainerOverrides = {}): Container {
   services.checkin = checkin;
   const leaderboard = new LeaderboardService(new LeaderboardRepository());
   services.leaderboard = leaderboard;
-  const attendance = new AttendanceService(new AttendanceRepository(), memberships, notifications, audit);
+  const attendance = new AttendanceService(
+    new AttendanceRepository(),
+    memberships,
+    points,
+    settings,
+    notifications,
+    audit,
+  );
   services.attendance = attendance;
   // [modules:feature-modules]
 

@@ -5,17 +5,12 @@ import { requireAuth, requireRoles } from '../../common/middlewares/auth.middlew
 import { validate } from '../../common/middlewares/validate.middleware';
 import { RoleGroup } from '../../shared/roles';
 import type { AttendanceService } from './attendance.service';
+import { reviewBody } from './attendance.validation';
+import type { ReviewInput } from './attendance.validation';
 
 const params = z.object({ sessionId: z.string().uuid(), memberId: z.string().uuid() });
-const reviewBody = z.object({
-  present: z.boolean({
-    required_error: 'Vui lòng chọn có mặt hoặc vắng.',
-    invalid_type_error: 'Vui lòng chọn có mặt hoặc vắng.',
-  }),
-  note: z.string().trim().max(500, 'Ghi chú tối đa 500 ký tự.').optional(),
-});
 
-/** Coach attendance review (ATT-03): always limited to sessions where the caller is the session's coach. */
+/** Coach attendance review (ATT-03, ATT-04): always limited to sessions where the caller is the session's coach. */
 export function attendanceRoutes(service: AttendanceService): Router {
   const r = Router();
   r.use(requireAuth);
@@ -30,7 +25,7 @@ export function attendanceRoutes(service: AttendanceService): Router {
           authOf(req).userId,
           req.params.sessionId,
           req.params.memberId,
-          req.body as z.infer<typeof reviewBody>,
+          req.body as ReviewInput,
         ),
       ),
     ),

@@ -2,7 +2,7 @@
 
 ## Quy tắc
 
-- Tuần tính **Thứ hai–Chủ nhật** theo `APP_TIMEZONE`; chỉ attendance `CONFIRMED_PASS` có session bắt đầu trong tuần được tính.
+- Tuần tính **Thứ hai–Chủ nhật** theo `APP_TIMEZONE`; chỉ attendance `CONFIRMED_PASS` có session bắt đầu trong tuần được tính, đếm theo **ngày** (nhiều buổi trong một ngày tính một).
 - Job `streak-weekly-close` chạy `00:05` mỗi Thứ hai, chốt tuần vừa kết thúc, idempotent theo `(member_id, week_start)` và ghi `streak_logs`.
 - Đạt `streak.weekly_min_sessions` thì streak tăng. Thiếu buổi thì tự dùng Freeze còn hạn (nếu có và chưa vượt `streak.max_freeze_per_month`); nếu không có Freeze thì reset về 0.
 - Khi streak đạt bội số `streak.freeze_every_weeks`, cấp một Freeze tháng đó; Freeze hết hạn đầu tháng kế tiếp. Mốc DP đọc từ JSON `streak.milestones` (mặc định tuần 4/8/12 là 20/40/80 DP), ghi ledger `STREAK_MILESTONE` idempotent.

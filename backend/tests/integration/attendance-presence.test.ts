@@ -200,7 +200,7 @@ describe('attendance: ATT-03 coach marks present / absent', () => {
   });
 
   it('cannot mark a learner present without a check-in and leaves no row behind', async () => {
-    const res = await review({ present: true });
+    const res = await review({ present: true, completionPercent: 80 });
     expect(res.status).toBe(422);
     expect(res.body.error.code).toBe('ATTENDANCE_NOT_CHECKED_IN');
     expect(await row()).toBeUndefined();
@@ -231,17 +231,17 @@ describe('attendance: ATT-03 coach marks present / absent', () => {
   it('charges again when the coach corrects absent to present', async () => {
     await checkedIn();
     await review({ present: false });
-    const res = await review({ present: true });
-    expect(res.body.data).toMatchObject({ status: 'AWAITING_COACH', sessionRefunded: false });
+    const res = await review({ present: true, completionPercent: 40 });
+    expect(res.body.data).toMatchObject({ status: 'CONFIRMED_FAIL', sessionRefunded: false });
     expect((await pack()).used_sessions).toBe(5);
-    expect(await row()).toMatchObject({ confirmed_by: null, confirmed_at: null });
+    expect(await row()).toMatchObject({ attendance_status: 'CONFIRMED_FAIL', confirmed_by: coachId });
   });
 
   it('keeps the learner absent when the package cannot be charged again', async () => {
     await checkedIn();
     await review({ present: false });
     await ownerQuery(`UPDATE memberships SET status = 'EXPIRED' WHERE id = $1`, [packageId]);
-    const res = await review({ present: true });
+    const res = await review({ present: true, completionPercent: 80 });
     expect(res.status).toBe(422);
     expect(res.body.error.code).toBe('MEMBERSHIP_NOT_USABLE');
     expect((await row()).attendance_status).toBe('ABSENT');
@@ -265,7 +265,7 @@ describe('attendance: ATT-03 coach marks present / absent', () => {
     await review({ present: false });
     expect(await pack()).toEqual({ used_sessions: 4, status: 'COMPLETED' });
 
-    await review({ present: true }).expect(422);
+    await review({ present: true, completionPercent: 80 }).expect(422);
     await ownerQuery(`UPDATE memberships SET end_date = '2026-12-31', used_sessions = 5 WHERE id = $1`, [
       packageId,
     ]);
@@ -280,21 +280,13 @@ describe('attendance: ATT-03 coach marks present / absent', () => {
     expect(await pack()).toEqual({ used_sessions: 4, status: 'COMPLETED' });
   });
 
-  it('keeps a checked-in learner waiting for the evaluation when marked present', async () => {
-    await checkedIn();
-    const res = await review({ present: true });
-    expect(res.body.data).toMatchObject({ status: 'AWAITING_COACH', sessionRefunded: false });
-    expect((await pack()).used_sessions).toBe(5);
-    expect(await audits()).toBe(0);
-  });
-
   it('a passed session is final', async () => {
     await checkedIn();
     await ownerQuery(`UPDATE attendances SET attendance_status = 'CONFIRMED_PASS' WHERE member_id = $1`, [
       member.userId,
     ]);
-    for (const present of [true, false]) {
-      const res = await review({ present });
+    for (const body of [{ present: true, completionPercent: 80 }, { present: false }]) {
+      const res = await review(body);
       expect(res.status).toBe(409);
       expect(res.body.error.code).toBe('ATTENDANCE_ALREADY_PASSED');
     }

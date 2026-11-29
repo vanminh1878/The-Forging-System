@@ -6,19 +6,22 @@ Danh sách buổi và học viên của Coach xem [`schedule.md`](schedule.md) (
 
 | Việc | API | Ai |
 |---|---|---|
-| Chấm một học viên của buổi (ATT-03) | `PUT /coach/sessions/:sessionId/attendances/:memberId` | Coach của buổi |
+| Chấm một học viên của buổi (ATT-03, ATT-04) | `PUT /coach/sessions/:sessionId/attendances/:memberId` | Coach của buổi |
 
-## Chấm có mặt / vắng
+## Chấm một học viên
 
 `PUT /coach/sessions/:sessionId/attendances/:memberId`
 
 ```json
-{ "present": false, "note": "Báo ốm" }
+{ "present": true, "completionPercent": 80, "attitude": true, "attitudeReason": "Hỗ trợ bạn tập", "note": "Thủ tốt" }
 ```
 
 | Field | Kiểu | Bắt buộc | Ghi chú |
 |---|---|---|---|
 | `present` | boolean | có | `false` = vắng mặt, `true` = có mặt (cần đã check-in) |
+| `completionPercent` | số nguyên 0–100 | khi `present: true` | Không gửi khi vắng |
+| `attitude` | boolean | không | Trao điểm thái độ; chỉ khi có mặt |
+| `attitudeReason` | string | khi `attitude: true` | 1–200 ký tự, được trim |
 | `note` | string | không | Ghi chú của Coach, tối đa 500 ký tự, được trim. Bỏ qua field thì giữ ghi chú cũ, gửi `""` thì xoá |
 
 **200**
@@ -26,36 +29,82 @@ Danh sách buổi và học viên của Coach xem [`schedule.md`](schedule.md) (
 ```json
 { "data": {
   "attendanceId": "…", "sessionId": "…", "memberId": "…",
-  "status": "ABSENT", "checkinAt": "2026-11-02T10:50:12.000Z",
-  "completionPercent": null, "dpAwarded": 0, "marksAwarded": 0,
-  "coachNote": "Báo ốm", "sessionRefunded": true
+  "status": "CONFIRMED_PASS", "checkinAt": "2026-11-02T10:50:12.000Z",
+  "completionPercent": 80, "dpAwarded": 60, "marksAwarded": 10, "attitudeGranted": true,
+  "coachNote": "Thủ tốt", "sessionRefunded": false,
+  "warnings": []
 } }
 ```
 
-### Quy tắc
+`dpAwarded` / `marksAwarded` là số **đã ghi sổ** cho buổi này (gồm điểm thái độ, sau trần tháng).
+
+### Quyền và thời điểm
 
 - Chỉ Coach (hoặc Head Coach) **của buổi đó** chấm được. Admin và lễ tân không chấm.
-- Chấm được **từ giờ bắt đầu** buổi, không có hạn chót. Buổi đã huỷ không chấm được.
+- Chấm được **từ giờ bắt đầu** buổi, không có hạn chót. Buổi đã huỷ không chấm được. Tuần streak đã chốt không tính lại.
 - Học viên **chưa check-in** chỉ chấm được **vắng**. Nếu học viên có mặt, nhờ lễ tân check-in hộ (đến hết buổi).
-- Chuyển trạng thái:
 
-| Hiện tại | `present: false` | `present: true` |
+### Chuyển trạng thái
+
+| Hiện tại | Vắng | Có mặt, dưới ngưỡng | Có mặt, đạt ngưỡng |
+|---|---|---|---|
+| Chưa check-in (`UPCOMING`) | `ABSENT` | từ chối | từ chối |
+| Chờ Coach (`AWAITING_COACH`) | `ABSENT` | `CONFIRMED_FAIL` | `CONFIRMED_PASS` |
+| Vắng (`ABSENT`) | giữ nguyên | `CONFIRMED_FAIL` nếu đã check-in | `CONFIRMED_PASS` nếu đã check-in |
+| Chưa đạt (`CONFIRMED_FAIL`) | `ABSENT` | `CONFIRMED_FAIL` | `CONFIRMED_PASS` |
+| Đạt (`CONFIRMED_PASS`) | từ chối | từ chối | chỉ nhận lại đúng nội dung cũ |
+
+- Ngưỡng đạt: `points.completion_threshold` (mặc định 70%).
+- **Đạt là cuối cùng.** Gửi lại đúng `completionPercent` và `note` cũ (mất mạng, bấm lặp) trả 200 với kết quả đã ghi, không cộng thêm; nội dung khác trả 409. Sửa điểm bằng điều chỉnh của quản trị viên.
+- **Lượt tập của gói:** check-in đã trừ 1 lượt. Chấm vắng thì **hoàn lại** (`sessionRefunded: true`; gói đã hoàn thành do hết lượt được mở lại nếu còn hạn và học viên chưa có gói khác đang dùng). Sửa vắng thành có mặt thì **trừ lại**. Chưa đạt vẫn tính lượt.
+
+### Cách tính điểm (DP V2)
+
+Chỉ buổi `CONFIRMED_PASS` mới phát sinh điểm.
+
+| Phần | DP | Setting |
 |---|---|---|
-| Chưa check-in (`UPCOMING`) | `ABSENT` | từ chối |
-| Chờ Coach (`AWAITING_COACH`) | `ABSENT` | giữ nguyên |
-| Vắng (`ABSENT`) | giữ nguyên | `AWAITING_COACH` nếu đã check-in |
-| Chưa đạt (`CONFIRMED_FAIL`) | `ABSENT` | `AWAITING_COACH` |
-| Đạt (`CONFIRMED_PASS`) | từ chối | từ chối |
+| Đúng giờ (check-in ≤ giờ bắt đầu + ân hạn) | 5 | `points.session_ontime_dp`; ân hạn `attendance.on_time_grace_minutes` (0 phút), buổi có `onTimeGraceMinutes` riêng thì dùng của buổi |
+| Hoàn thành ≥ ngưỡng | 10 | `points.session_drill_dp` |
+| Thái độ (nếu Coach trao) | 5 | `points.attitude_dp` |
+| Hoàn thành buổi | phần còn lại của DP tối đa | DP tối đa theo loại buổi (`session_types.max_dp`, hoặc mức riêng của buổi) |
 
-- **Lượt tập của gói:** check-in đã trừ 1 lượt. Chấm vắng thì **hoàn lại** (`sessionRefunded: true`; gói đã hoàn thành do hết lượt được mở lại nếu còn hạn và học viên chưa có gói khác đang dùng). Sửa vắng thành có mặt thì **trừ lại**.
-- Gửi lặp lại cùng nội dung không đổi gì, không hoàn hay trừ lượt lần nữa.
-- Học viên nhận thông báo "VẮNG MẶT" khi bị chấm vắng. Mỗi thay đổi ghi audit `ATTENDANCE_REVIEWED`.
+| Loại buổi | Tối đa | Hoàn thành | Không tính thái độ, đúng giờ |
+|---|---|---|---|
+| Group | 60 | 40 | 55 |
+| PT 1:1 | 65 | 45 | 60 |
+| Workshop | 80 (đến 100) | 60 (80) | 75 (95) |
+| Sparring | 100 (đến 150) | 80 (130) | 95 (145) |
+
+- **Marks:** +5 (`points.session_marks`) mỗi buổi đạt, tối đa **1 lần mỗi ngày**. Thái độ thêm `points.attitude_marks` (5).
+- **Buổi Academy hoặc buổi kiểm tra:** đạt thì chưa cộng điểm buổi (chờ kết quả kiểm tra), cảnh báo `ACADEMY_POINTS_PENDING`. Vẫn trao được thái độ.
+- **Một buổi thường mỗi ngày** (theo ngày địa phương của buổi): buổi đạt thứ hai trong ngày vẫn ghi Đạt nhưng 0 DP/Marks và không trao thái độ (`DAILY_LIMIT_REACHED`). Workshop và Sparring không bị giới hạn này (vẫn có DP, Marks buổi chỉ 1 lần/ngày).
+- **Giới hạn thái độ:** mỗi Coach tối đa `points.coach_attitude_limit_per_day` (12) lượt/ngày và `points.coach_attitude_limit_per_month` (120) lượt/tháng.
+- Điểm ghi sổ theo **thời điểm xác nhận**, chịu trần tháng 1200 DP / 150 Marks. Sổ cái: nguồn `SESSION` và `ATTITUDE`, mỗi buổi tối đa một dòng mỗi nguồn.
+- Chuỗi tập (streak) đếm số **ngày** có buổi đạt, không đếm số buổi.
+
+### Cảnh báo (`warnings[]`)
+
+Đánh giá đã được lưu nhưng một phần không xảy ra. Mỗi phần tử `{ "code", "message" }`.
+
+| `code` | Khi nào |
+|---|---|
+| `DAILY_LIMIT_REACHED` | Đã có buổi được tính trong ngày |
+| `ACADEMY_POINTS_PENDING` | Buổi Academy / kiểm tra |
+| `ATTITUDE_REQUIRES_PASS` | Trao thái độ cho buổi chưa đạt |
+| `COACH_ATTITUDE_LIMIT` | Coach hết lượt trao thái độ |
+| `ATTITUDE_NOT_GRANTED` | Gửi thêm thái độ cho buổi đã xác nhận trước đó |
+
+### Thông báo và audit
+
+- `ABSENT` ("VẮNG MẶT") khi bị chấm vắng, `BELOW_THRESHOLD` ("CHƯA ĐẠT NGƯỠNG") khi chưa đạt, `SESSION_COMPLETED` (mẫu "WORK DONE", chỉnh được ở quản trị) khi được cộng DP. Mỗi loại tối đa một lần cho mỗi buổi.
+- Mỗi thay đổi ghi audit `ATTENDANCE_REVIEWED` (trước/sau, kèm lý do).
 
 ### Lỗi
 
 | HTTP | `code` | Khi nào |
 |---|---|---|
-| 400 | `VALIDATION_ERROR` | Sai kiểu, id không phải UUID, ghi chú quá 500 ký tự |
+| 400 | `VALIDATION_ERROR` | Sai kiểu, thiếu field bắt buộc, id không phải UUID, quá độ dài |
 | 401 / 403 | `UNAUTHORIZED` / `FORBIDDEN` | Chưa đăng nhập / không phải Coach |
 | 404 | `NOT_FOUND` | Buổi không tồn tại hoặc của Coach khác |
 | 404 | `MEMBER_NOT_IN_SESSION` | Học viên không thuộc buổi |

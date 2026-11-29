@@ -1,3 +1,4 @@
+import { env } from '../../config/env';
 import { db } from '../../db/database';
 import { sql } from '../../db/sql';
 
@@ -51,30 +52,29 @@ export class StreakRepository {
     );
   }
 
+  /** Training days with a confirmed session: one day counts once, however many sessions it had. */
   countConfirmedSessions(memberId: string, start: Date, end: Date): Promise<number> {
     return sql
       .scalar<number>(
-        `SELECT count(*)::int FROM attendances a JOIN sessions s ON s.id=a.session_id AND s.tenant_id=a.tenant_id
+        `SELECT count(DISTINCT (s.starts_at AT TIME ZONE $4)::date)::int
+       FROM attendances a JOIN sessions s ON s.id=a.session_id AND s.tenant_id=a.tenant_id
        WHERE a.member_id=$1 AND a.attendance_status='CONFIRMED_PASS' AND s.starts_at >= $2 AND s.starts_at < $3`,
-        [memberId, start, end],
+        [memberId, start, end, env.APP_TIMEZONE],
       )
       .then((value) => value ?? 0);
   }
 
   async warningCandidates(start: Date, end: Date, targetSessions: number): Promise<StreakWarningCandidate[]> {
     return sql.many<StreakWarningCandidate>(
-      `SELECT m.user_id AS member_id,m.current_streak_weeks,
-         (SELECT count(*)::int FROM attendances a
-          JOIN sessions s ON s.id=a.session_id AND s.tenant_id=a.tenant_id
-          WHERE a.member_id=m.user_id AND a.attendance_status='CONFIRMED_PASS'
-            AND s.starts_at >= $1 AND s.starts_at < $2) AS sessions_count
+      `SELECT m.user_id AS member_id,m.current_streak_weeks,w.days AS sessions_count
        FROM members m
-       WHERE m.status='ACTIVE' AND m.current_streak_weeks > 0
-         AND (SELECT count(*)::int FROM attendances a
-              JOIN sessions s ON s.id=a.session_id AND s.tenant_id=a.tenant_id
-              WHERE a.member_id=m.user_id AND a.attendance_status='CONFIRMED_PASS'
-                AND s.starts_at >= $1 AND s.starts_at < $2) < $3`,
-      [start, end, targetSessions],
+       CROSS JOIN LATERAL (
+         SELECT count(DISTINCT (s.starts_at AT TIME ZONE $4)::date)::int AS days FROM attendances a
+         JOIN sessions s ON s.id=a.session_id AND s.tenant_id=a.tenant_id
+         WHERE a.member_id=m.user_id AND a.attendance_status='CONFIRMED_PASS'
+           AND s.starts_at >= $1 AND s.starts_at < $2) w
+       WHERE m.status='ACTIVE' AND m.current_streak_weeks > 0 AND w.days < $3`,
+      [start, end, targetSessions, env.APP_TIMEZONE],
     );
   }
 
