@@ -74,20 +74,12 @@ class CoachHistoryTab extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Expanded(
-                      child: StatTile(
-                          label: 'Lượt chấm',
-                          value: page.total,
-                          animate: false)),
+                      child: StatTile(label: 'Lượt chấm', value: page.total)),
+                  const SizedBox(width: 8),
+                  Expanded(child: StatTile(label: 'DP đã cấp', value: page.dp)),
                   const SizedBox(width: 8),
                   Expanded(
-                      child: StatTile(
-                          label: 'DP đã cấp', value: page.dp, animate: false)),
-                  const SizedBox(width: 8),
-                  Expanded(
-                      child: StatTile(
-                          label: 'Thái độ',
-                          value: page.attitude,
-                          animate: false)),
+                      child: StatTile(label: 'Thái độ', value: page.attitude)),
                 ],
               ),
               const SizedBox(height: 12),

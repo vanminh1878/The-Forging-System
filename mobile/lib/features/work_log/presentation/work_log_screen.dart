@@ -77,18 +77,12 @@ class WorkLogScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Expanded(
-                        child: StatTile(
-                            label: 'Buổi đạt',
-                            value: page.passed,
-                            animate: false)),
+                        child: StatTile(label: 'Buổi đạt', value: page.passed)),
+                    const SizedBox(width: 8),
+                    Expanded(child: StatTile(label: 'DP', value: page.dp)),
                     const SizedBox(width: 8),
                     Expanded(
-                        child: StatTile(
-                            label: 'DP', value: page.dp, animate: false)),
-                    const SizedBox(width: 8),
-                    Expanded(
-                        child: StatTile(
-                            label: 'Marks', value: page.marks, animate: false)),
+                        child: StatTile(label: 'Marks', value: page.marks)),
                   ],
                 ),
                 const SizedBox(height: 12),

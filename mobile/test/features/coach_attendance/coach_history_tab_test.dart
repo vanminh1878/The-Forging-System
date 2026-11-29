@@ -102,12 +102,12 @@ void main() {
             items: <HistoryEntry>[_entry('1')],
             total: 7,
             passed: 5,
-            dp: 300,
+            dp: 2150,
             attitude: 2);
       await _pump(tester, repo, theme: theme);
       await tester.pumpAndSettle();
       expect(find.text('7'), findsOneWidget);
-      expect(find.text('300'), findsOneWidget);
+      expect(find.text('2.150'), findsOneWidget);
       await tester.scrollUntilVisible(find.textContaining('Chấm lúc'), 200);
       expect(find.text('Hoàn thành 90% · +60 DP · +10 Marks'), findsOneWidget);
       expect(find.text('THÁI ĐỘ: CHỦ ĐỘNG'), findsOneWidget);
