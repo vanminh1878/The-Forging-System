@@ -7,6 +7,8 @@ import type { AuditService } from '../audit/audit.service';
 import { Role } from '../../shared/roles';
 import type { AuthContext } from '../../common/http/request-context';
 import type { MarksWalletPort, PointsPort } from '../points/points.service';
+import type { NotifierPort } from '../notifications/notification.service';
+import { NotificationEvent } from '../notifications/notification.events';
 import type { RedeemableReward, RedemptionRepository, RedemptionState } from './redemption.repository';
 import type {
   CreateRedemptionInput,
@@ -23,6 +25,7 @@ export class RedemptionService {
     private readonly repo: RedemptionRepository,
     private readonly audit: AuditService,
     private readonly points: MarksWalletPort & PointsPort,
+    private readonly notifications?: NotifierPort,
   ) {}
 
   async cancel(memberId: string, id: string, reason?: string) {
@@ -63,6 +66,13 @@ export class RedemptionService {
       after: { status: updated.status, marksCost: updated.marksCost },
       reason: input.reason ?? null,
     });
+    await this.notifyMember(
+      order.memberId,
+      NotificationEvent.ARMORY_READY,
+      'QUÀ ĐÃ SẴN SÀNG',
+      'Phần quà Armory của bạn đã sẵn sàng để nhận tại quầy.',
+      updated.id,
+    );
     return { redemption: updated, duplicate: false };
   }
 
@@ -166,6 +176,7 @@ export class RedemptionService {
       after: { status, marksCost: updated.marksCost },
       reason,
     });
+    await this.notifyStatus(updated, status);
     return { redemption: updated, duplicate: false };
   }
 
@@ -271,7 +282,69 @@ export class RedemptionService {
       after: { redemption, wallet, stock: reward.stock - 1 },
       reason: 'Member requested Armory redemption',
     });
+    await this.notifyMember(
+      memberId,
+      NotificationEvent.ARMORY_CREATED,
+      'YÊU CẦU ĐỔI QUÀ ĐÃ GỬI',
+      'Yêu cầu đổi quà Armory của bạn đang chờ quầy xác nhận.',
+      redemption.id,
+    );
     return { redemption, wallet, duplicate: false };
+  }
+
+  private async notifyStatus(
+    order: RedemptionState,
+    status: 'DELIVERED' | 'REJECTED' | 'CANCELLED' | 'EXPIRED',
+  ) {
+    switch (status) {
+      case 'DELIVERED':
+        return this.notifyMember(
+          order.memberId,
+          NotificationEvent.ARMORY_DELIVERED,
+          'ĐÃ NHẬN QUÀ',
+          'Bạn đã nhận thành công phần quà Armory.',
+          order.id,
+        );
+      case 'REJECTED':
+        return this.notifyMember(
+          order.memberId,
+          NotificationEvent.ARMORY_REJECTED,
+          'YÊU CẦU ĐỔI QUÀ BỊ TỪ CHỐI',
+          'Yêu cầu đổi quà Armory của bạn đã bị từ chối.',
+          order.id,
+        );
+      case 'EXPIRED':
+        return this.notifyMember(
+          order.memberId,
+          NotificationEvent.ARMORY_REJECTED,
+          'YÊU CẦU ĐỔI QUÀ ĐÃ HẾT HẠN',
+          'Yêu cầu đổi quà Armory đã hết hạn nhận.',
+          order.id,
+        );
+      case 'CANCELLED':
+        return;
+    }
+  }
+
+  private notifyMember(
+    memberId: string,
+    event: string,
+    title: string,
+    body: string,
+    redemptionId: string,
+  ): Promise<void> {
+    return (
+      this.notifications
+        ?.notifyMember({
+          userId: memberId,
+          event,
+          title,
+          body,
+          payload: { redemptionId },
+          dedupeKey: `armory:${redemptionId}:${event}`,
+        })
+        .then(() => undefined) ?? Promise.resolve()
+    );
   }
 
   private validateReward(reward: RedeemableReward, now: Date) {

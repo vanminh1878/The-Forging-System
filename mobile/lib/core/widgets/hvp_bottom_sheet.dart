@@ -32,7 +32,8 @@ Future<T?> showHvpSheet<T>(
             side: BorderSide(color: c.borderStrong),
           ),
         ),
-        padding: EdgeInsets.only(bottom: MediaQuery.of(sheetContext).viewInsets.bottom),
+        padding: EdgeInsets.only(
+            bottom: MediaQuery.of(sheetContext).viewInsets.bottom),
         child: SafeArea(
           top: false,
           child: Column(
@@ -44,7 +45,9 @@ Future<T?> showHvpSheet<T>(
                 child: Container(
                   width: 40,
                   height: 4,
-                  decoration: BoxDecoration(color: c.borderStrong, borderRadius: BorderRadius.circular(2)),
+                  decoration: BoxDecoration(
+                      color: c.borderStrong,
+                      borderRadius: BorderRadius.circular(2)),
                 ),
               ),
               if (title != null)
@@ -52,7 +55,21 @@ Future<T?> showHvpSheet<T>(
                   padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
                   child: Text(title.toUpperCase(), style: t.titleL),
                 ),
-              Flexible(child: builder(sheetContext)),
+              Flexible(
+                child: NotificationListener<OverscrollNotification>(
+                  onNotification: (notification) {
+                    final atTop = notification.metrics.axis == Axis.vertical &&
+                        notification.metrics.extentBefore == 0;
+                    final pullingDown = notification.overscroll < 0 &&
+                        notification.dragDetails != null;
+                    if (atTop && pullingDown) {
+                      Navigator.of(sheetContext).maybePop();
+                    }
+                    return false;
+                  },
+                  child: builder(sheetContext),
+                ),
+              ),
             ],
           ),
         ),
@@ -82,10 +99,19 @@ Future<bool> showConfirmSheet(
           Text(message, style: sheetContext.txt.body),
           const SizedBox(height: 20),
           destructive
-              ? HvpButton.danger(label: confirmLabel, expand: true, onPressed: () => Navigator.of(sheetContext).pop(true))
-              : HvpButton.primary(label: confirmLabel, expand: true, onPressed: () => Navigator.of(sheetContext).pop(true)),
+              ? HvpButton.danger(
+                  label: confirmLabel,
+                  expand: true,
+                  onPressed: () => Navigator.of(sheetContext).pop(true))
+              : HvpButton.primary(
+                  label: confirmLabel,
+                  expand: true,
+                  onPressed: () => Navigator.of(sheetContext).pop(true)),
           const SizedBox(height: 8),
-          HvpButton.ghost(label: cancelLabel, expand: true, onPressed: () => Navigator.of(sheetContext).pop(false)),
+          HvpButton.ghost(
+              label: cancelLabel,
+              expand: true,
+              onPressed: () => Navigator.of(sheetContext).pop(false)),
         ],
       ),
     ),
@@ -95,7 +121,8 @@ Future<bool> showConfirmSheet(
 
 /// One row of a [showOptionSheet].
 class SheetOption<T> {
-  const SheetOption({required this.value, required this.label, this.icon, this.subtitle});
+  const SheetOption(
+      {required this.value, required this.label, this.icon, this.subtitle});
 
   final T value;
   final String label;
@@ -125,10 +152,16 @@ Future<T?> showOptionSheet<T>(
           children: <Widget>[
             for (final option in options)
               ListTile(
-                leading: option.icon == null ? null : Icon(option.icon, color: c.gold),
+                leading: option.icon == null
+                    ? null
+                    : Icon(option.icon, color: c.gold),
                 title: Text(option.label, style: t.bodyL),
-                subtitle: option.subtitle == null ? null : Text(option.subtitle!, style: t.bodySmall),
-                trailing: option.value == selected ? Icon(HvpIcons.checkCircle, color: c.gold) : null,
+                subtitle: option.subtitle == null
+                    ? null
+                    : Text(option.subtitle!, style: t.bodySmall),
+                trailing: option.value == selected
+                    ? Icon(HvpIcons.checkCircle, color: c.gold)
+                    : null,
                 onTap: () => Navigator.of(sheetContext).pop(option.value),
               ),
           ],

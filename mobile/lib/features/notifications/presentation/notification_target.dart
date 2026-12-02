@@ -12,10 +12,18 @@ class NotificationTarget {
 /// The screen an event is about, or null when it has none (welcome, broadcasts, unknown events):
 /// opening those only reads them.
 NotificationTarget? notificationTarget(String eventType) {
-  if (eventType.startsWith('RANK')) return const NotificationTarget(StudentPaths.fighterRecord);
-  if (eventType.startsWith('STREAK')) return const NotificationTarget(StudentPaths.streak);
-  if (eventType.startsWith('INACTIVE')) return const NotificationTarget(StudentPaths.streak);
-  if (eventType.startsWith('ARMORY')) return const NotificationTarget(StudentPaths.armory, isTab: true);
+  if (eventType.startsWith('RANK')) {
+    return const NotificationTarget(StudentPaths.fighterRecord);
+  }
+  if (eventType.startsWith('STREAK')) {
+    return const NotificationTarget(StudentPaths.streak);
+  }
+  if (eventType.startsWith('INACTIVE')) {
+    return const NotificationTarget(StudentPaths.streak);
+  }
+  if (eventType.startsWith('ARMORY') || eventType.startsWith('REDEEM')) {
+    return const NotificationTarget(StudentPaths.armory, isTab: true);
+  }
   if (eventType.startsWith('MEMBERSHIP') || eventType.startsWith('RENEWAL')) {
     return const NotificationTarget(StudentPaths.membership);
   }
