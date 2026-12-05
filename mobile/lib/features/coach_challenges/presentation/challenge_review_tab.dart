@@ -308,7 +308,7 @@ class _ReviewCard extends ConsumerWidget {
   void _showFullImage(BuildContext context, String url) {
     showDialog<void>(
       context: context,
-      builder: (_) => Dialog.fullscreen(
+      builder: (dialogContext) => Dialog.fullscreen(
         child: Stack(
           children: <Widget>[
             InteractiveViewer(
@@ -321,7 +321,7 @@ class _ReviewCard extends ConsumerWidget {
               right: 8,
               child: IconButton.filled(
                 icon: const Icon(Icons.close),
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: () => Navigator.of(dialogContext).pop(),
               ),
             ),
           ],
