@@ -120,7 +120,9 @@ class _OpenChallengesScreenState extends ConsumerState<OpenChallengesScreen> {
                                   .join(challenge.id));
                           if (ok) {
                             ref.invalidate(openChallengesProvider(query));
+                            return true;
                           }
+                          return false;
                         },
                       ),
                       const SizedBox(height: 10),
@@ -162,7 +164,7 @@ class _ChallengeCard extends StatelessWidget {
   });
   final OpenChallenge challenge;
   final bool submitting;
-  final VoidCallback onJoin;
+  final Future<bool> Function() onJoin;
   final VoidCallback onOpenProgress;
 
   @override
@@ -205,6 +207,33 @@ class _ChallengeCard extends StatelessWidget {
               'Kết thúc: ${formatDateTime(challenge.endsAt)}',
               style: context.txt.caption,
             ),
+            if (challenge.participationId != null) ...<Widget>[
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: <Widget>[
+                  Text('TIẾN ĐỘ', style: context.txt.caption),
+                  Text(
+                    '${formatInt(challenge.progressValue ?? 0)} / ${formatInt(challenge.target)}',
+                    style: context.txt.bodySmall,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: challenge.target == 0
+                      ? 0
+                      : ((challenge.progressValue ?? 0) / challenge.target)
+                          .clamp(0, 1)
+                          .toDouble(),
+                  minHeight: 8,
+                  backgroundColor: context.hvp.surfaceHighest,
+                  color: context.hvp.gold,
+                ),
+              ),
+            ],
             if (challenge.participationId == null) ...<Widget>[
               const SizedBox(height: 14),
               HvpButton.gold(
@@ -230,13 +259,45 @@ class _ChallengeCard extends StatelessWidget {
         ),
       );
 
-  Future<void> _confirmJoin(BuildContext context, VoidCallback onJoin) async {
+  Future<void> _confirmJoin(
+      BuildContext context, Future<bool> Function() onJoin) async {
     final confirmed = await showConfirmSheet(
       context,
       title: 'Tham gia thử thách',
       message: 'Xác nhận tham gia thử thách này?',
       confirmLabel: 'Tham gia',
     );
-    if (confirmed) onJoin();
+    if (!confirmed || !context.mounted) return;
+    if (!await onJoin() || !context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(HvpIcons.checkCircle,
+                size: 56, color: dialogContext.hvp.emerald),
+            const SizedBox(height: 16),
+            Text('THAM GIA THÀNH CÔNG', style: dialogContext.txt.titleL),
+            const SizedBox(height: 8),
+            Text(
+                'Tiến độ thử thách của bạn sẽ được cập nhật tại Thử thách của tôi.',
+                textAlign: TextAlign.center,
+                style: dialogContext.txt.bodySmall),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Ở lại')),
+          TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                context.push(StudentPaths.currentChallenges);
+              },
+              child: const Text('XEM TIẾN ĐỘ')),
+        ],
+      ),
+    );
   }
 }

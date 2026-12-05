@@ -120,6 +120,11 @@ class _AppOverlaysState extends ConsumerState<AppOverlays>
       _waiting = note;
       return;
     }
+    final notificationId = note.notificationId;
+    if (user.appRole == AppRole.student && notificationId != null) {
+      unawaited(
+          ref.read(notificationsProvider.notifier).markRead(notificationId));
+    }
     final target = pushDestination(note.event, user.appRole);
     final router = ref.read(routerProvider);
     if (target.isTab) {

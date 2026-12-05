@@ -61,5 +61,6 @@ class FirebasePushMessaging implements PushMessaging {
         event: '${m.data['event'] ?? ''}',
         title: m.notification?.title ?? '',
         body: m.notification?.body ?? '',
+        notificationId: m.data['notificationId']?.toString(),
       );
 }

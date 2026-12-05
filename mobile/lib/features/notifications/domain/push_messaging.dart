@@ -1,10 +1,18 @@
 /// A push notification as the app sees it. [event] is the server's event type (`SESSION_CANCELLED`, ...).
 class PushNote {
-  const PushNote({required this.event, this.title = '', this.body = ''});
+  const PushNote({
+    required this.event,
+    this.title = '',
+    this.body = '',
+    this.notificationId,
+  });
 
   final String event;
   final String title;
   final String body;
+
+  /// Inbox record created by the API. Present for personal notifications only.
+  final String? notificationId;
 
   /// Event of the push that says a newer app is on the store.
   static const String appUpdate = 'APP_UPDATE';
