@@ -7,7 +7,6 @@ import 'package:hvp_forging/core/design/hvp_text_styles.dart';
 import 'package:hvp_forging/core/design/theme_mode_controller.dart';
 import 'package:hvp_forging/core/storage/storage_providers.dart';
 import 'package:hvp_forging/core/storage/token_store.dart';
-import 'package:hvp_forging/core/widgets/coming_soon_page.dart';
 import 'package:hvp_forging/core/widgets/entrance.dart';
 import 'package:hvp_forging/core/widgets/hvp_button.dart';
 import 'package:hvp_forging/core/widgets/hvp_nav_bar.dart';
@@ -18,6 +17,9 @@ import 'package:hvp_forging/features/admin_challenges/presentation/admin_challen
 import 'package:hvp_forging/features/admin_challenges/presentation/admin_challenges_screen.dart';
 import 'package:hvp_forging/features/auth/presentation/screens/login_screen.dart';
 import 'package:hvp_forging/features/fighter_record/presentation/providers/fighter_record_providers.dart';
+import 'package:hvp_forging/features/home/domain/home_summary.dart';
+import 'package:hvp_forging/features/home/presentation/home_providers.dart';
+import 'package:hvp_forging/features/home/presentation/student_home_screen.dart';
 import 'package:hvp_forging/features/profile/presentation/providers/profile_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -48,6 +50,21 @@ class _FakeAdminChallengeRepository implements AdminChallengeRepository {
       {required bool enabled, required String reason}) async {}
 }
 
+class _FakeHomeRepository implements HomeRepository {
+  @override
+  Future<HomeSummary> summary() async => const HomeSummary(
+        fullName: 'Học viên Home',
+        dpBalance: 0,
+        marksBalance: 0,
+        rankName: null,
+        rankOrder: null,
+        nextRankThreshold: null,
+        streakWeeks: 0,
+        nextSession: null,
+        openChallenges: <HomeChallenge>[],
+      );
+}
+
 Future<ProviderContainer> _pumpApp(
   WidgetTester tester,
   FakeAuthRepository repo, {
@@ -69,6 +86,7 @@ Future<ProviderContainer> _pumpApp(
         profileRepositoryProvider.overrideWithValue(FakeProfileRepository()),
         fighterRecordRepositoryProvider
             .overrideWithValue(FakeFighterRecordRepository()),
+        homeRepositoryProvider.overrideWithValue(_FakeHomeRepository()),
       ],
       child: const HvpApp(),
     ),
@@ -102,10 +120,10 @@ void main() {
     ]) {
       expect(_navLabel(label), findsOneWidget, reason: label);
     }
-    expect(find.byType(ComingSoonPage), findsOneWidget);
+    expect(find.byType(StudentHomeScreen), findsOneWidget);
   });
 
-  testWidgets('placeholder tabs keep working when switching', (tester) async {
+  testWidgets('student tabs keep working when switching', (tester) async {
     await _pumpApp(
         tester, FakeAuthRepository(restored: makeUser(AppRole.student)));
 
@@ -114,7 +132,7 @@ void main() {
     await tester.tap(_navLabel('Trang chủ'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Phụ trách: feature: student_home'), findsOneWidget);
+    expect(find.text('XIN CHÀO, HỌC VIÊN HOME'), findsOneWidget);
   });
 
   const staffTabs = <AppRole, List<String>>{
@@ -209,7 +227,7 @@ void main() {
     final bar = tester.getRect(find.byType(HvpNavBar));
     expect(bar.bottom, lessThanOrEqualTo(screen - 48));
     // Whatever the tab shows ends where the bar begins.
-    expect(tester.getRect(find.byType(ComingSoonPage)).bottom,
+    expect(tester.getRect(find.byType(StudentHomeScreen)).bottom,
         lessThanOrEqualTo(bar.top));
   });
 

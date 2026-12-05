@@ -46,15 +46,19 @@ class StreakScreen extends ConsumerWidget {
               const SizedBox(height: 12),
               _FreezeInfo(count: value.availableFreezes),
               const SizedBox(height: 20),
-              IconLabel(icon: HvpIcons.history, label: 'LỊCH SỬ CHỐT TUẦN', style: context.txt.titleS),
+              IconLabel(
+                  icon: HvpIcons.history,
+                  label: 'LỊCH SỬ CHỐT TUẦN',
+                  style: context.txt.titleS),
               const SizedBox(height: 8),
               if (value.logs.isEmpty)
-                const SizedBox(
-                  height: 180,
-                  child: EmptyState(icon: HvpIcons.history, title: 'Chưa có tuần nào được chốt'),
-                )
+                const EmptyState(
+                    icon: HvpIcons.history, title: 'Chưa có tuần nào được chốt')
               else
-                for (final log in value.logs) Padding(padding: const EdgeInsets.only(bottom: 8), child: _LogCard(log: log)),
+                for (final log in value.logs)
+                  Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _LogCard(log: log)),
             ],
           ),
         ),
@@ -62,14 +66,18 @@ class StreakScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _showMilestone(BuildContext context, WidgetRef ref, StreakSummary summary) async {
-    final logs = summary.logs.where((log) => log.result == 'INCREASED').toList(growable: false);
+  Future<void> _showMilestone(
+      BuildContext context, WidgetRef ref, StreakSummary summary) async {
+    final logs = summary.logs
+        .where((log) => log.result == 'INCREASED')
+        .toList(growable: false);
     if (logs.isEmpty) return;
     final log = logs.first;
     final dp = summary.milestones[log.streakAfter];
     final userId = ref.read(currentUserIdProvider);
     if (dp == null || userId == null || !context.mounted) return;
-    final key = 'streak_milestone:$userId:${log.weekStart.toIso8601String().substring(0, 10)}:${log.streakAfter}';
+    final key =
+        'streak_milestone:$userId:${log.weekStart.toIso8601String().substring(0, 10)}:${log.streakAfter}';
     final prefs = ref.read(sharedPreferencesProvider);
     if (prefs.getBool(key) ?? false) return;
     await prefs.setBool(key, true);
@@ -80,7 +88,11 @@ class StreakScreen extends ConsumerWidget {
         icon: const Icon(HvpIcons.trophy),
         title: Text('MỐC ${log.streakAfter} TUẦN!'),
         content: Text('Bạn nhận được $dp DP nhờ duy trì chuỗi tập.'),
-        actions: <Widget>[TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('TIẾP TỤC'))],
+        actions: <Widget>[
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('TIẾP TỤC'))
+        ],
       ),
     );
   }
@@ -96,13 +108,18 @@ class _Hero extends StatelessWidget {
         child: Row(children: <Widget>[
           Icon(HvpIcons.fire, size: 42, color: context.hvp.gold),
           const SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-            Text('CHUỖI HIỆN TẠI', style: context.txt.caption),
-            Text('${summary.currentStreakWeeks} tuần', style: context.txt.titleL),
-          ])),
+          Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                Text('CHUỖI HIỆN TẠI', style: context.txt.caption),
+                Text('${summary.currentStreakWeeks} tuần',
+                    style: context.txt.titleL),
+              ])),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: <Widget>[
             Text('Kỷ lục', style: context.txt.caption),
-            Text('${summary.longestStreakWeeks} tuần', style: context.txt.titleS),
+            Text('${summary.longestStreakWeeks} tuần',
+                style: context.txt.titleS),
           ]),
         ]),
       );
@@ -114,16 +131,31 @@ class _Progress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final progress = summary.targetSessions == 0 ? 0.0 : (summary.sessionsThisWeek / summary.targetSessions).clamp(0, 1).toDouble();
-    return HvpCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-      IconLabel(icon: HvpIcons.barbell, label: 'TIẾN ĐỘ TUẦN NÀY', style: context.txt.titleS),
-      const SizedBox(height: 8),
-      Text('${summary.sessionsThisWeek}/${summary.targetSessions} buổi đã xác nhận', style: context.txt.bodySmall),
-      const SizedBox(height: 8),
-      LinearProgressIndicator(value: progress, minHeight: 8),
-      const SizedBox(height: 8),
-      IconLabel(icon: HvpIcons.calendar, label: 'Tuần bắt đầu ${formatDate(summary.currentWeekStart)}.', style: context.txt.caption),
-    ]));
+    final progress = summary.targetSessions == 0
+        ? 0.0
+        : (summary.sessionsThisWeek / summary.targetSessions)
+            .clamp(0, 1)
+            .toDouble();
+    return HvpCard(
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+          IconLabel(
+              icon: HvpIcons.barbell,
+              label: 'TIẾN ĐỘ TUẦN NÀY',
+              style: context.txt.titleS),
+          const SizedBox(height: 8),
+          Text(
+              '${summary.sessionsThisWeek}/${summary.targetSessions} buổi đã xác nhận',
+              style: context.txt.bodySmall),
+          const SizedBox(height: 8),
+          LinearProgressIndicator(value: progress, minHeight: 8),
+          const SizedBox(height: 8),
+          IconLabel(
+              icon: HvpIcons.calendar,
+              label: 'Tuần bắt đầu ${formatDate(summary.currentWeekStart)}.',
+              style: context.txt.caption),
+        ]));
   }
 }
 
@@ -136,10 +168,17 @@ class _FreezeInfo extends StatelessWidget {
         child: Row(children: <Widget>[
           Icon(HvpIcons.snowflake, color: context.hvp.info),
           const SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-            Text('STREAK FREEZE', style: context.txt.titleS),
-            Text(count > 0 ? 'Còn $count Freeze, tự dùng khi thiếu buổi chốt tuần.' : 'Chưa có Freeze khả dụng.', style: context.txt.bodySmall),
-          ])),
+          Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                Text('STREAK FREEZE', style: context.txt.titleS),
+                Text(
+                    count > 0
+                        ? 'Còn $count Freeze, tự dùng khi thiếu buổi chốt tuần.'
+                        : 'Chưa có Freeze khả dụng.',
+                    style: context.txt.bodySmall),
+              ])),
         ]),
       );
 }
@@ -149,11 +188,22 @@ class _LogCard extends StatelessWidget {
   final StreakLog log;
 
   @override
-  Widget build(BuildContext context) => HvpCard(child: Row(children: <Widget>[
-    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-      IconLabel(icon: HvpIcons.calendar, label: 'Tuần ${formatDate(log.weekStart)}', style: context.txt.titleS),
-      Text('${log.sessionsCount}/${log.targetSessions} buổi xác nhận · ${log.streakBefore} → ${log.streakAfter} tuần', style: context.txt.bodySmall),
-    ])),
-    StatusChip(label: streakResultLabel(log.result), tone: streakResultTone(log.result)),
-  ]));
+  Widget build(BuildContext context) => HvpCard(
+          child: Row(children: <Widget>[
+        Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+              IconLabel(
+                  icon: HvpIcons.calendar,
+                  label: 'Tuần ${formatDate(log.weekStart)}',
+                  style: context.txt.titleS),
+              Text(
+                  '${log.sessionsCount}/${log.targetSessions} buổi xác nhận · ${log.streakBefore} → ${log.streakAfter} tuần',
+                  style: context.txt.bodySmall),
+            ])),
+        StatusChip(
+            label: streakResultLabel(log.result),
+            tone: streakResultTone(log.result)),
+      ]));
 }

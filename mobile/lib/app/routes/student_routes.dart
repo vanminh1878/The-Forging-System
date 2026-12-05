@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/design/hvp_icons.dart';
 import '../../core/widgets/coming_soon_page.dart';
-import '../../core/widgets/hvp_button.dart';
 import '../../core/widgets/hvp_sub_nav.dart';
 import '../../features/auth/domain/auth_user.dart';
 import '../../features/armory/presentation/armory_catalog_screen.dart';
@@ -18,12 +17,12 @@ import '../../features/courses/presentation/courses_screen.dart';
 import '../../features/courses/presentation/lesson_detail_screen.dart';
 import '../../features/fighter_record/presentation/screens/fighter_record_screen.dart';
 import '../../features/membership/presentation/screens/membership_screen.dart';
-import '../../features/membership/presentation/widgets/membership_banner.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/notifications/presentation/widgets/notification_bell.dart';
 import '../../features/schedule/presentation/screens/schedule_tab.dart';
 import '../../features/schedule/presentation/screens/session_detail_screen.dart';
 import '../../features/streak/presentation/streak_screen.dart';
+import '../../features/home/presentation/student_home_screen.dart';
 import '../route_paths.dart';
 import '../shell/profile_tab.dart';
 import '../shell/shell_tab.dart';
@@ -43,50 +42,7 @@ List<RouteBase> studentRoutes() => <RouteBase>[
             label: 'Trang chủ',
             icon: HvpIcons.home,
             activeIcon: HvpIcons.homeFill,
-            builder: (context) => Column(
-              children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  child: MembershipBanner(
-                    onAction: () => context.push(StudentPaths.membership),
-                  ),
-                ),
-                Expanded(
-                  child: ComingSoonPage(
-                    title: 'Trang chủ',
-                    owner: 'feature: student_home',
-                    icon: HvpIcons.home,
-                    description: 'Tổng quan DP, chuỗi tập, buổi tập sắp tới.',
-                    action: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      alignment: WrapAlignment.center,
-                      children: <Widget>[
-                        HvpButton.gold(
-                          label: 'Mở Fighter Record',
-                          icon: HvpIcons.trophyBold,
-                          small: true,
-                          onPressed: () =>
-                              context.push(StudentPaths.fighterRecord),
-                        ),
-                        HvpButton.gold(
-                          label: 'Lộ trình khóa học',
-                          icon: HvpIcons.book,
-                          small: true,
-                          onPressed: () => context.push(StudentPaths.courses),
-                        ),
-                        HvpButton.gold(
-                          label: 'Thử thách',
-                          icon: HvpIcons.flag,
-                          small: true,
-                          onPressed: () => context.push(StudentPaths.challenges),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            builder: (_) => const StudentHomeScreen(),
           ),
           ShellTab(
             path: StudentPaths.schedule,
