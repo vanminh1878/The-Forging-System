@@ -20,6 +20,9 @@ import { AuthService } from './modules/auth/auth.service';
 import { ChallengeRepository } from './modules/challenges/challenge.repository';
 import { challengeRoutes } from './modules/challenges/challenge.routes';
 import { ChallengeService } from './modules/challenges/challenge.service';
+import { HomeRepository } from './modules/home/home.repository';
+import { homeRoutes } from './modules/home/home.routes';
+import { HomeService } from './modules/home/home.service';
 import { createOtpSender } from './modules/auth/otp.sender';
 import type { OtpSender } from './modules/auth/otp.sender';
 import { MemberRepository } from './modules/members/member.repository';
@@ -109,6 +112,7 @@ export interface Container {
     adminArmory: AdminArmoryService;
     inventory: InventoryService;
     streak: StreakService;
+    home: HomeService;
     // [services:feature-modules] (declare as `name: Type;` and assign in the module block below)
   };
   storage: StorageService;
@@ -165,6 +169,7 @@ export function buildContainer(overrides: ContainerOverrides = {}): Container {
   const armory = new ArmoryService(new ArmoryRepository());
   const redemptions = new RedemptionService(new RedemptionRepository(), audit, points);
   const challenges = new ChallengeService(new ChallengeRepository(), audit, points, settings, notifications);
+  const home = new HomeService(new HomeRepository());
   const adminArmory = new AdminArmoryService(new AdminArmoryRepository(), audit);
   const inventory = new InventoryService(new InventoryRepository(), audit);
   const streak = new StreakService(new StreakRepository(), settings, points, audit, notifications);
@@ -185,6 +190,7 @@ export function buildContainer(overrides: ContainerOverrides = {}): Container {
     adminArmory,
     inventory,
     streak,
+    home,
   } as Container['services'];
 
   registerJob({
@@ -269,6 +275,7 @@ export function buildContainer(overrides: ContainerOverrides = {}): Container {
     armoryRoutes(armory),
     redemptionRoutes(redemptions),
     challengeRoutes(challenges),
+    homeRoutes(home),
     adminArmoryRoutes(adminArmory),
     inventoryRoutes(inventory),
     streakRoutes(streak),

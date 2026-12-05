@@ -80,6 +80,17 @@ void main() {
     expect(find.text('Mất kết nối'), findsOneWidget);
   });
 
+  testWidgets('shows empty weekly history without a layout overflow',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final repo = _FakeStreakRepository(() async => _summary());
+    await _pump(tester, repo, await SharedPreferences.getInstance());
+    await tester.pumpAndSettle();
+
+    expect(find.text('CHƯA CÓ TUẦN NÀO ĐƯỢC CHỐT'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('shows a milestone popup only once on this device',
       (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
