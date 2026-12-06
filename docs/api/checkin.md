@@ -130,4 +130,6 @@ Mọi lỗi nghiệp vụ có dạng `{ "error": { "code", "message", "details":
 | `CHECKIN_BRANCH_FORBIDDEN` | 403 | `NONE` | Lễ tân thao tác ở chi nhánh không phải của mình |
 | `BRANCH_INACTIVE` | 422 | `NONE` | Chi nhánh ngừng hoạt động nên không phát mã |
 
+`ACCOUNT_INACTIVE` mã 422 ở trên chỉ còn gặp khi lễ tân check-in hộ: học viên `INACTIVE` tự gọi API thì bị chặn sớm hơn bằng 403 `ACCOUNT_INACTIVE` (xem [`../API_FOUNDATION.md`](../API_FOUNDATION.md)).
+
 Ngoài ra là các lỗi chung của API: 401 chưa đăng nhập, 403 sai vai trò, 404 `NOT_FOUND` (chi nhánh hoặc học viên không tồn tại), 400 `VALIDATION_ERROR` (sai dạng body), 429 quá số lần thử.

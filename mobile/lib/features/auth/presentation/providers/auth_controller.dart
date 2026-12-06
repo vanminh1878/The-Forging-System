@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/error/api_exception.dart';
 import '../../../../core/error/error_mapper.dart';
 import '../../../../core/network/session_events.dart';
+import '../../data/inactive_account_dto.dart';
 import '../../domain/auth_repository.dart';
 import '../../domain/auth_user.dart';
+import '../../domain/inactive_account.dart';
 import 'auth_providers.dart';
 
 enum AuthStatus { unknown, signedOut, signedIn }
@@ -15,9 +18,10 @@ class AuthState {
   const AuthState.unknown({this.restoreError})
       : status = AuthStatus.unknown,
         user = null,
-        notice = null;
+        notice = null,
+        inactive = null;
 
-  const AuthState.signedOut({this.notice})
+  const AuthState.signedOut({this.notice, this.inactive})
       : status = AuthStatus.signedOut,
         user = null,
         restoreError = null;
@@ -26,6 +30,7 @@ class AuthState {
       : status = AuthStatus.signedIn,
         user = signedInUser,
         notice = null,
+        inactive = null,
         restoreError = null;
 
   final AuthStatus status;
@@ -33,6 +38,9 @@ class AuthState {
 
   /// Message shown on the login screen (e.g. session expired).
   final String? notice;
+
+  /// Signed out because the account is INACTIVE: shown on its own screen.
+  final InactiveAccount? inactive;
 
   /// Set when the cold-start restore failed because of the network.
   final String? restoreError;
@@ -51,6 +59,10 @@ class AuthController extends Notifier<AuthState> {
             notice: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
       }
     });
+    ref.listen<ApiException?>(accountInactiveProvider, (previous, next) {
+      // A late answer of an older request must not reopen the screen.
+      if (next != null && state.status != AuthStatus.signedOut) _block(next);
+    });
     Future<void>.microtask(restore);
     return const AuthState.unknown();
   }
@@ -65,17 +77,34 @@ class AuthController extends Notifier<AuthState> {
       } else {
         _enter(user);
       }
+    } on ApiException catch (e) {
+      if (e.code == ApiErrorCodes.accountInactive) {
+        _block(e);
+      } else {
+        state = AuthState.unknown(restoreError: errorMessage(e));
+      }
     } catch (e) {
       state = AuthState.unknown(restoreError: errorMessage(e));
     }
   }
 
-  /// Throws `ApiException` on failure so forms can show the message.
+  /// Throws `ApiException` on failure so forms can show the message. An
+  /// INACTIVE account is not a form error: it opens its own screen.
   Future<void> login(
       {required String identifier, required String password}) async {
-    final user = await _repo.login(identifier: identifier, password: password);
+    final AuthUser user;
+    try {
+      user = await _repo.login(identifier: identifier, password: password);
+    } on ApiException catch (e) {
+      if (e.code != ApiErrorCodes.accountInactive) rethrow;
+      _block(e);
+      return;
+    }
     _enter(user);
   }
+
+  /// Leaves the "account inactive" screen for the sign-in form.
+  void dismissInactive() => state = const AuthState.signedOut();
 
   Future<void> register(RegisterInput input) async {
     final user = await _repo.register(input);
@@ -111,6 +140,9 @@ class AuthController extends Notifier<AuthState> {
     if (current == null) return;
     state = AuthState.signedIn(change(current));
   }
+
+  void _block(ApiException refusal) =>
+      state = AuthState.signedOut(inactive: inactiveAccountFrom(refusal));
 
   void _enter(AuthUser user) {
     state = AuthState.signedIn(user);

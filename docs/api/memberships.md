@@ -335,10 +335,62 @@ Sự kiện phát đồng bộ trong transaction, payload `MembershipEvent { mem
 
 | Sự kiện | Khi nào |
 |---|---|
-| `MEMBERSHIP_ACTIVATED` | Gói mới `ACTIVE` (kích hoạt / duyệt gia hạn) |
+| `MEMBERSHIP_ACTIVATED` | Gói mới `ACTIVE` (kích hoạt / duyệt gia hạn / job kích hoạt gói nối tiếp) |
 | `MEMBERSHIP_SCHEDULED` | Gói mới xếp nối tiếp (gia hạn sớm) |
-| `MEMBERSHIP_EXPIRED` | Gói cũ hết hiệu lực bị gói mới thay |
+| `MEMBERSHIP_EXPIRED` | Gói cũ hết hiệu lực bị gói mới thay, hoặc job đóng gói quá ngày |
 | `MEMBERSHIP_CANCELLED` | Huỷ gói (MEM-06) |
-| `MEMBERSHIP_COMPLETED` | `consumeSession` dùng hết buổi |
+| `MEMBERSHIP_COMPLETED` | `consumeSession` dùng hết buổi, hoặc job đóng gói đã hết buổi |
 
 Hiện chưa có consumer.
+
+## MJOB-01 — Job đóng gói hết hạn (`expiry`)
+
+Chạy mỗi giờ (phút 15), admin chạy tay được qua [`batch.md`](batch.md). Chạy lại không đổi kết quả. Mỗi học viên một savepoint: lỗi của một người không hoàn tác người khác, dòng lỗi nằm trong `resultLines`.
+
+| Gói đang `ACTIVE` | Kết quả |
+|---|---|
+| Quá `end_date` (ngày cuối vẫn còn hiệu lực) | `EXPIRED` ngay |
+| Hết buổi (loại gói `expire_on_zero_sessions`) và **không còn buổi nào chờ coach chấm** (`AWAITING_COACH`) | `COMPLETED` |
+| Hết buổi nhưng còn buổi chờ coach chấm | Giữ nguyên, kể cả khi đã có gói nối tiếp (coach chấm vắng thì lượt được hoàn) |
+| Không giới hạn ngày và buổi, hoặc còn hiệu lực | Giữ nguyên |
+
+Sau khi không còn gói `ACTIVE`:
+
+- Có gói `SCHEDULED`: kích hoạt **từ hôm nay**, giữ nguyên số ngày. Trạng thái tài khoản không đổi. Học viên nhận thông báo `RENEWAL_COMPLETED` ("GÓI NỐI TIẾP ĐÃ KÍCH HOẠT").
+- Không có: học viên đang `ACTIVE` chuyển `FROZEN` (kênh `BATCH`), nhận thông báo `MEMBERSHIP_EXPIRE` ("GÓI TẬP ĐÃ KẾT THÚC"); lễ tân nhận **một** thông báo tổng cho mỗi lần chạy.
+- Học viên `FROZEN` hoặc `INACTIVE` giữ nguyên trạng thái. Người chưa từng có gói không bị đụng.
+- Tài khoản được nhân viên mở lại tay sau khi gói kết thúc **không** bị đóng băng lại; chỉ gói kết thúc sau lần đổi trạng thái đó mới đóng băng tiếp.
+
+Audit `MEMBERSHIP_EXPIRED` / `MEMBERSHIP_COMPLETED` / `MEMBERSHIP_ACTIVATED` với `actor_id` trống (hệ thống).
+
+## MJOB-02 — HVP Marks theo trạng thái tài khoản
+
+Chốt ngày 29/11/2026: đóng băng **không** khoá Marks (khác đặc tả v1.0).
+
+| Trạng thái | Số dư Marks | Đổi quà Armory |
+|---|---|---|
+| `ACTIVE` | Giữ | Được |
+| `FROZEN` | Giữ, đóng băng không ghi dòng sổ cái nào | Được (`canRedeem = true`) |
+| `INACTIVE` | Giữ | Không (`MEMBER_INACTIVE`; học viên tự gọi API thì bị chặn sớm hơn bằng `ACCOUNT_INACTIVE`, xem [`../API_FOUNDATION.md`](../API_FOUNDATION.md)) |
+
+Kích hoạt lại gói đưa tài khoản về `ACTIVE`, số dư và đơn đang chờ nhận giữ nguyên.
+
+## MJOB-03 — Job tài khoản không hoạt động (`inactive`)
+
+Chạy 00:30 hằng ngày, chạy lại không đổi kết quả.
+
+- **Xét:** học viên chưa `INACTIVE`, không có gói `ACTIVE` hoặc `SCHEDULED`, không phải nhân viên, không phải tài khoản đã gộp.
+- **Mốc tính:** ngày muộn nhất trong hoạt động cuối (check-in; đăng nhập **không** tính), ngày gói cuối kết thúc, ngày tạo tài khoản, ngày nhân viên mở lại tài khoản. Ngày tính theo `APP_TIMEZONE`.
+- **Hạn:** mốc + `membership.inactive_months` tháng lịch (mặc định 12; 29/02 → 28/02).
+- Từ ngày hạn: chuyển `INACTIVE` (kênh `BATCH`), học viên nhận `ACCOUNT_INACTIVE`, admin nhận một thông báo tổng. DP, hạng, Marks giữ nguyên.
+- Trong `membership.inactive_warn_days` ngày trước hạn (mặc định 30; 0 = tắt): gửi `INACTIVE_WARNING`, mỗi hạn một lần.
+- Tài khoản đã quá hạn ngay lần chạy đầu tiên bị chuyển luôn, không có cảnh báo trước.
+
+## MJOB-04 — Job nhắc gia hạn (`reminder`)
+
+Chạy 09:00 hằng ngày.
+
+- **Nhắc khi:** học viên `ACTIVE`, gói `ACTIVE` còn hiệu lực, chưa có gói `SCHEDULED`, và còn `<= membership.remind_days` ngày (mặc định 7) **hoặc** còn `<= membership.remind_sessions` buổi (mặc định 2). Cùng quy tắc với `endingSoon` ở MEM-02.
+- **Một lần cho mỗi gói.**
+- Nội dung lấy từ mẫu `MEMBERSHIP_EXPIRE` của tenant (biến `{rank}`, `{days}`, `{sessions}`; `{days}` / `{sessions}` rỗng khi gói không giới hạn). Tắt mẫu thì không gửi. Push đi sau khi transaction commit.
+- `payload = { membershipId }`.

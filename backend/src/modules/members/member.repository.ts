@@ -98,11 +98,12 @@ export class MemberRepository {
     reason: string | null;
     by: string | null;
     via: StatusChannel;
+    at: Date;
   }): Promise<void> {
     await sql.exec(
       `UPDATE members SET status = $2, status_reason = $3, status_changed_by = $4, status_changed_via = $5,
-              status_since = now(), updated_at = now() WHERE user_id = $1`,
-      [input.memberId, input.status, input.reason, input.by, input.via],
+              status_since = $6, updated_at = $6 WHERE user_id = $1`,
+      [input.memberId, input.status, input.reason, input.by, input.via, input.at],
     );
   }
 

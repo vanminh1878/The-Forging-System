@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../config/app_config.dart';
+import '../error/api_exception.dart';
 import '../storage/token_store.dart';
 import 'interceptors.dart';
 import 'token_refresher.dart';
@@ -29,6 +30,7 @@ Dio createApiDio({
   required TokenStore tokens,
   TokenRefresher? refresher,
   void Function()? onSessionExpired,
+  void Function(ApiException refusal)? onAccountInactive,
 }) {
   final dio = Dio(_baseOptions(config));
   dio.interceptors.addAll(<Interceptor>[
@@ -38,6 +40,7 @@ Dio createApiDio({
       tokens: tokens,
       refresher: refresher ?? DioTokenRefresher(createBareDio(config)),
       onSessionExpired: onSessionExpired,
+      onAccountInactive: onAccountInactive,
     ),
     ErrorMappingInterceptor(),
   ]);

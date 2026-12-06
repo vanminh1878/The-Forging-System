@@ -13,12 +13,31 @@ Ký hiệu vai trò: **M** = học viên (MEMBER), **S** = staff (COACH, HEAD_CO
 |---|---|---|---|
 | POST | `/auth/register/otp` | công khai | Gửi mã OTP 6 số qua Zalo (tự chuyển SMS nếu Zalo thất bại) tới `phone` đăng ký → `{ requestId, maskedDestination, devPin? }`; SĐT không hợp lệ → 400, SĐT đã có → 409 `PHONE_TAKEN` |
 | POST | `/auth/register` | công khai | Bắt buộc `phone` (trùng SĐT đã nhận OTP) + `email` + `otpRequestId` + `otp` (sai/hết hạn/khác SĐT → 400 `OTP_INVALID`). Tạo học viên, đánh dấu SĐT đã xác thực, khởi tạo hạng I; chặn trùng SĐT/email (`PHONE_TAKEN`, `EMAIL_TAKEN`) |
-| POST | `/auth/login` | công khai | `identifier` = email hoặc SĐT. INACTIVE → 403 `ACCOUNT_INACTIVE`; FROZEN vẫn đăng nhập được |
+| POST | `/auth/login` | công khai | `identifier` = email hoặc SĐT. INACTIVE → 403 `ACCOUNT_INACTIVE` (xem "Tài khoản không hoạt động"); FROZEN vẫn đăng nhập được |
 | POST | `/auth/refresh` | công khai | Refresh token xoay vòng, dùng một lần |
 | POST | `/auth/logout` | đăng nhập | Thu hồi refresh token |
 | GET | `/auth/me` | đăng nhập | Thông tin user + `roles` + `appRole` (`student|coach|reception|admin`) |
 | POST | `/auth/password/forgot` → `/verify-pin` → `/reset` | công khai | Quên mật khẩu: nhập `phone` → PIN gửi qua Zalo, dự phòng SMS (`PHONE_NOT_REGISTERED` nếu chưa có); sai quá `security.pin_max_attempts` lần thì mã bị khoá (dev: trả `devPin`) |
 | POST | `/auth/devices` | đăng nhập | Đăng ký device token push |
+
+### Tài khoản không hoạt động (AUTH-10)
+
+Học viên `INACTIVE` nhận **403 `ACCOUNT_INACTIVE`** ở `/auth/login` (sau khi đúng mật khẩu), `/auth/refresh` và mọi route cần đăng nhập, kể cả khi token còn hạn. Riêng `POST /auth/logout` và `DELETE /auth/devices` vẫn gọi được.
+
+`error.details`:
+
+```json
+{
+  "fullName": "Nguyễn Văn A",
+  "memberCode": "HVP000123",
+  "dpBalance": 640,
+  "marksBalance": 85,
+  "rankName": "THE HUNGRY",
+  "branches": [{ "name": "HVP Boxing - Riverside", "address": null, "openingHours": null, "isHome": true }]
+}
+```
+
+`branches` gồm các chi nhánh đang hoạt động, chi nhánh của học viên đứng đầu (chi nhánh chưa lưu số điện thoại). App mở màn "Tài khoản không hoạt động".
 
 ## Thành viên (`members`)
 | Method | Path | Quyền |

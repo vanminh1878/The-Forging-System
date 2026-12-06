@@ -1,10 +1,10 @@
 import type { NextFunction, Request, Response } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ user: vi.fn(), roles: vi.fn(), verify: vi.fn() }));
+const mocks = vi.hoisted(() => ({ user: vi.fn(), roles: vi.fn(), verify: vi.fn(), memberStatus: vi.fn(), inactive: vi.fn() }));
 vi.mock('../../src/common/utils/jwt', () => ({ verifyAccessToken: mocks.verify }));
 vi.mock('../../src/db/database', () => ({ db: { tenantTx: (_tenant: string, fn: () => Promise<void>) => fn() } }));
-vi.mock('../../src/modules/auth/auth.repository', () => ({ AuthRepository: class { findUserById = mocks.user; rolesOf = mocks.roles; } }));
+vi.mock('../../src/modules/auth/auth.repository', () => ({ AuthRepository: class { findUserById = mocks.user; rolesOf = mocks.roles; memberStatusOf = mocks.memberStatus; inactiveAccountOf = mocks.inactive; } }));
 import { requireAuth } from '../../src/common/middlewares/auth.middleware';
 
 describe('live credential checks for staff accounts', () => {
@@ -15,8 +15,8 @@ describe('live credential checks for staff accounts', () => {
     mocks.roles.mockResolvedValue(['COACH']);
   });
 
-  async function authenticate(path = '/members', baseUrl = '/api/v1') {
-    const req = { path, baseUrl, header: () => 'Bearer test', ctx: { tenantId: 'tenant' } } as unknown as Request;
+  async function authenticate(path = '/members', baseUrl = '/api/v1', method = 'GET') {
+    const req = { path, baseUrl, method, header: () => 'Bearer test', ctx: { tenantId: 'tenant' } } as unknown as Request;
     const error = await new Promise<unknown>((resolve) => requireAuth(req, {} as Response, resolve as NextFunction));
     return { req, error };
   }
@@ -41,6 +41,16 @@ describe('live credential checks for staff accounts', () => {
       expect((await authenticate(path, '/api/v1/auth')).error).toBeUndefined();
     }
     expect((await authenticate('/me', '/api/v1')).error).toMatchObject({ code: 'PASSWORD_CHANGE_REQUIRED' });
+  });
+
+  it('cuts off an inactive learner everywhere except sign-out', async () => {
+    mocks.memberStatus.mockResolvedValue('INACTIVE');
+    mocks.inactive.mockResolvedValue({ fullName: 'Học Viên' });
+    expect((await authenticate()).error).toMatchObject({ code: 'ACCOUNT_INACTIVE', status: 403, details: { fullName: 'Học Viên' } });
+    expect((await authenticate('/me', '/api/v1/auth')).error).toMatchObject({ code: 'ACCOUNT_INACTIVE' });
+    expect((await authenticate('/devices', '/api/v1/auth', 'POST')).error).toMatchObject({ code: 'ACCOUNT_INACTIVE' });
+    expect((await authenticate('/devices', '/api/v1/auth', 'DELETE')).error).toBeUndefined();
+    expect((await authenticate('/logout', '/api/v1/auth', 'POST')).error).toBeUndefined();
   });
 
   it('rejects tenant mismatches before reading account data', async () => {

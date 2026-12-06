@@ -117,7 +117,7 @@ describe('ARM-02 redemption API', () => {
     expect((await post()).body.error.code).toBe('INVALID_PICKUP_BRANCH');
     await ctx.tx(() => sql.exec('UPDATE branches SET is_active=true WHERE id=$1', [q7]));
     await ctx.tx(() => sql.exec(`UPDATE members SET status='INACTIVE',status_since=now() WHERE user_id=$1`, [memberId]));
-    expect((await post()).body.error.code).toBe('MEMBER_INACTIVE');
+    expect((await post()).body.error.code).toBe('ACCOUNT_INACTIVE'); // AUTH-10 stops them before the Armory
     await ctx.tx(() => sql.exec(`UPDATE members SET status='FROZEN' WHERE user_id=$1`, [memberId]));
     await ctx.tx(() => sql.exec(`UPDATE users SET account_status='LOCKED' WHERE id=$1`, [memberId]));
     expect((await post()).body.error.code).toBe('ACCOUNT_DISABLED');

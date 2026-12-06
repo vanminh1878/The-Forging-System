@@ -8,6 +8,9 @@ abstract final class ApiErrorCodes {
   static const String invalidCredentials = 'INVALID_CREDENTIALS';
   static const String refreshInvalid = 'REFRESH_INVALID';
   static const String cancelled = 'CANCELLED';
+
+  /// The learner's account is INACTIVE; the session cannot be used (AUTH-10).
+  static const String accountInactive = 'ACCOUNT_INACTIVE';
 }
 
 /// Typed error raised by the networking layer. UI code switches on [code].

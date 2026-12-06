@@ -35,6 +35,7 @@ class AuthInterceptor extends Interceptor {
     required this.tokens,
     required this.refresher,
     this.onSessionExpired,
+    this.onAccountInactive,
   });
 
   /// The client that owns this interceptor; used to replay the failed request.
@@ -42,6 +43,7 @@ class AuthInterceptor extends Interceptor {
   final TokenStore tokens;
   final TokenRefresher refresher;
   final void Function()? onSessionExpired;
+  final void Function(ApiException refusal)? onAccountInactive;
 
   Future<StoredTokens?>? _refreshing;
 
@@ -61,6 +63,14 @@ class AuthInterceptor extends Interceptor {
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) async {
     final request = err.requestOptions;
+    if (request.extra[skipAuthKey] != true) {
+      final failure = mapDioException(err);
+      if (failure.code == ApiErrorCodes.accountInactive) {
+        await _dropInactiveSession(failure);
+        handler.next(err);
+        return;
+      }
+    }
     final is401 = err.response?.statusCode == 401;
     if (!is401 || request.extra[skipAuthKey] == true || request.extra[_retriedKey] == true) {
       handler.next(err);
@@ -90,6 +100,11 @@ class AuthInterceptor extends Interceptor {
     }
   }
 
+  Future<void> _dropInactiveSession(ApiException refusal) async {
+    await tokens.clear();
+    onAccountInactive?.call(refusal);
+  }
+
   Future<StoredTokens?> _refreshFor(String? sentHeader) {
     final running = _refreshing;
     if (running != null) return running;
@@ -110,6 +125,10 @@ class AuthInterceptor extends Interceptor {
       await tokens.save(next);
       return next;
     } on ApiException catch (e) {
+      if (e.code == ApiErrorCodes.accountInactive) {
+        await _dropInactiveSession(e);
+        return null;
+      }
       final rejected = e.statusCode == 400 || e.statusCode == 401 || e.statusCode == 403;
       if (rejected) {
         await tokens.clear();

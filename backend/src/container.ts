@@ -58,6 +58,8 @@ import { BranchService } from './modules/branches/branch.service';
 import { ClassRepository } from './modules/classes/class.repository';
 import { classRoutes } from './modules/classes/class.routes';
 import { ClassService } from './modules/classes/class.service';
+import { MembershipLifecycleRepository } from './modules/memberships/membership-lifecycle.repository';
+import { MembershipLifecycleService } from './modules/memberships/membership-lifecycle.service';
 import { MembershipRepository } from './modules/memberships/membership.repository';
 import { membershipRoutes } from './modules/memberships/membership.routes';
 import { MembershipService } from './modules/memberships/membership.service';
@@ -249,6 +251,33 @@ export function buildContainer(overrides: ContainerOverrides = {}): Container {
     points,
   );
   services.memberships = memberships;
+  const lifecycle = new MembershipLifecycleService(
+    new MembershipLifecycleRepository(),
+    new MembershipRepository(),
+    notifications,
+    audit,
+    services.members,
+    settings,
+  );
+  // Hourly: a used-up package closes as soon as the coach has graded its last session.
+  registerJob({
+    key: 'expiry',
+    name: 'Đóng gói tập hết hạn',
+    cron: '15 * * * *',
+    run: ({ now }) => lifecycle.runExpiry(now),
+  });
+  registerJob({
+    key: 'inactive',
+    name: 'Chuyển tài khoản không hoạt động',
+    cron: '30 0 * * *',
+    run: ({ now }) => lifecycle.runInactivity(now),
+  });
+  registerJob({
+    key: 'reminder',
+    name: 'Nhắc gói tập sắp hết hạn',
+    cron: '0 9 * * *',
+    run: ({ now }) => lifecycle.runReminder(now),
+  });
   registerJob({
     key: 'sessions',
     name: 'Sinh buổi tập từ lịch lớp',
