@@ -58,6 +58,9 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # Same version as android-release.yml, so CI never passes on a Flutter
+          # that the release build then rejects. Bump both together.
+          flutter-version: "3.44.9"
           cache: true
       - run: flutter pub get
       - run: dart format --output=none --set-exit-if-changed lib test

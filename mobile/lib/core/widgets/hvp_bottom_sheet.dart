@@ -21,56 +21,60 @@ Future<T?> showHvpSheet<T>(
     builder: (sheetContext) {
       final c = sheetContext.hvp;
       final t = sheetContext.txt;
-      return Container(
-        decoration: ShapeDecoration(
-          color: c.surface,
-          shape: ChamferBorder(
-            cut: 18,
-            topLeft: true,
-            topRight: true,
-            bottomRight: false,
-            side: BorderSide(color: c.borderStrong),
-          ),
+      // The surface is a Material (not a coloured DecoratedBox) so everything
+      // inside - ListTile, SwitchListTile, ink splashes - paints above the
+      // background without each caller wrapping its own Material.
+      return Material(
+        color: c.surface,
+        shape: ChamferBorder(
+          cut: 18,
+          topLeft: true,
+          topRight: true,
+          bottomRight: false,
+          side: BorderSide(color: c.borderStrong),
         ),
-        padding: EdgeInsets.only(
-            bottom: MediaQuery.of(sheetContext).viewInsets.bottom),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              const SizedBox(height: 10),
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                      color: c.borderStrong,
-                      borderRadius: BorderRadius.circular(2)),
+        child: Padding(
+          padding: EdgeInsets.only(
+              bottom: MediaQuery.of(sheetContext).viewInsets.bottom),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                const SizedBox(height: 10),
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                        color: c.borderStrong,
+                        borderRadius: BorderRadius.circular(2)),
+                  ),
                 ),
-              ),
-              if (title != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
-                  child: Text(title.toUpperCase(), style: t.titleL),
+                if (title != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+                    child: Text(title.toUpperCase(), style: t.titleL),
+                  ),
+                Flexible(
+                  child: NotificationListener<OverscrollNotification>(
+                    onNotification: (notification) {
+                      final atTop =
+                          notification.metrics.axis == Axis.vertical &&
+                              notification.metrics.extentBefore == 0;
+                      final pullingDown = notification.overscroll < 0 &&
+                          notification.dragDetails != null;
+                      if (atTop && pullingDown) {
+                        Navigator.of(sheetContext).maybePop();
+                      }
+                      return false;
+                    },
+                    child: builder(sheetContext),
+                  ),
                 ),
-              Flexible(
-                child: NotificationListener<OverscrollNotification>(
-                  onNotification: (notification) {
-                    final atTop = notification.metrics.axis == Axis.vertical &&
-                        notification.metrics.extentBefore == 0;
-                    final pullingDown = notification.overscroll < 0 &&
-                        notification.dragDetails != null;
-                    if (atTop && pullingDown) {
-                      Navigator.of(sheetContext).maybePop();
-                    }
-                    return false;
-                  },
-                  child: builder(sheetContext),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );
@@ -143,29 +147,24 @@ Future<T?> showOptionSheet<T>(
     builder: (sheetContext) {
       final c = sheetContext.hvp;
       final t = sheetContext.txt;
-      // Material ancestor so ListTile ink shows above the sheet's decorated container.
-      return Material(
-        type: MaterialType.transparency,
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
-          children: <Widget>[
-            for (final option in options)
-              ListTile(
-                leading: option.icon == null
-                    ? null
-                    : Icon(option.icon, color: c.gold),
-                title: Text(option.label, style: t.bodyL),
-                subtitle: option.subtitle == null
-                    ? null
-                    : Text(option.subtitle!, style: t.bodySmall),
-                trailing: option.value == selected
-                    ? Icon(HvpIcons.checkCircle, color: c.gold)
-                    : null,
-                onTap: () => Navigator.of(sheetContext).pop(option.value),
-              ),
-          ],
-        ),
+      return ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
+        children: <Widget>[
+          for (final option in options)
+            ListTile(
+              leading:
+                  option.icon == null ? null : Icon(option.icon, color: c.gold),
+              title: Text(option.label, style: t.bodyL),
+              subtitle: option.subtitle == null
+                  ? null
+                  : Text(option.subtitle!, style: t.bodySmall),
+              trailing: option.value == selected
+                  ? Icon(HvpIcons.checkCircle, color: c.gold)
+                  : null,
+              onTap: () => Navigator.of(sheetContext).pop(option.value),
+            ),
+        ],
       );
     },
   );
