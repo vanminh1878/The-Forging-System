@@ -13,9 +13,12 @@ import 'session_status_style.dart';
 
 /// Hero, status, check-in/completion, lesson plan and notes of one session.
 class SessionDetailBody extends StatelessWidget {
-  const SessionDetailBody({super.key, required this.detail});
+  const SessionDetailBody({super.key, required this.detail, this.result});
 
   final SessionDetail detail;
+
+  /// What was recorded about the learner, shown under the status.
+  final Widget? result;
 
   @override
   Widget build(BuildContext context) {
@@ -107,6 +110,7 @@ class SessionDetailBody extends StatelessWidget {
             ],
           ),
         ),
+        if (result != null) result!,
         const SizedBox(height: 12),
         HvpCard(
           child: Column(

@@ -78,6 +78,12 @@ abstract final class CoachPaths {
   // Pushed screens
   static const String classDetailPattern = '/coach/classes/:id';
   static String classDetail(String id) => '/coach/classes/$id';
+  static const String sessionPattern = '/coach/sessions/:id';
+
+  /// [date] (`YYYY-MM-DD`) lets the screen load the session's header again
+  /// after a reload.
+  static String session(String id, String date) =>
+      '/coach/sessions/$id?date=$date';
 }
 
 abstract final class ReceptionPaths {

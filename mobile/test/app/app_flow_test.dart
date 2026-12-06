@@ -16,6 +16,7 @@ import 'package:hvp_forging/features/admin_challenges/domain/admin_challenge.dar
 import 'package:hvp_forging/features/admin_challenges/presentation/admin_challenge_providers.dart';
 import 'package:hvp_forging/features/admin_challenges/presentation/admin_challenges_screen.dart';
 import 'package:hvp_forging/features/auth/presentation/screens/login_screen.dart';
+import 'package:hvp_forging/features/coach_attendance/presentation/coach_attendance_providers.dart';
 import 'package:hvp_forging/features/fighter_record/presentation/providers/fighter_record_providers.dart';
 import 'package:hvp_forging/features/home/domain/home_summary.dart';
 import 'package:hvp_forging/features/home/presentation/home_providers.dart';
@@ -24,6 +25,7 @@ import 'package:hvp_forging/features/profile/presentation/providers/profile_prov
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/fake_auth_repository.dart';
+import '../features/coach_attendance/fixtures.dart';
 import '../features/fighter_record/fixtures.dart';
 import '../features/profile/fixtures.dart';
 import '../helpers/test_harness.dart';
@@ -81,6 +83,8 @@ Future<ProviderContainer> _pumpApp(
         sharedPreferencesProvider.overrideWithValue(prefs),
         tokenStoreProvider.overrideWithValue(MemoryTokenStore()),
         authRepositoryProvider.overrideWithValue(repo),
+        coachAttendanceRepositoryProvider
+            .overrideWithValue(FakeCoachAttendanceRepository()),
         adminChallengeRepositoryProvider
             .overrideWithValue(_FakeAdminChallengeRepository()),
         profileRepositoryProvider.overrideWithValue(FakeProfileRepository()),

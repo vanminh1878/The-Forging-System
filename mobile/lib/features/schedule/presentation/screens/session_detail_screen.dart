@@ -9,6 +9,7 @@ import '../../../../core/error/api_exception.dart';
 import '../../../../core/widgets/async_body.dart';
 import '../../../../core/widgets/hvp_app_bar.dart';
 import '../../../../core/widgets/hvp_toast.dart';
+import '../../../work_log/presentation/widgets/session_result_section.dart';
 import '../../domain/schedule_models.dart';
 import '../providers/schedule_providers.dart';
 import '../widgets/session_detail_body.dart';
@@ -43,7 +44,20 @@ class SessionDetailScreen extends ConsumerWidget {
       body: AsyncBody<SessionDetail>(
         value: ref.watch(provider),
         onRetry: () => ref.invalidate(provider),
-        builder: (context, detail) => SessionDetailBody(detail: detail),
+        builder: (context, detail) {
+          final item = detail.item;
+          // Only a session with a record has a completion status to show.
+          final recorded = item.status.isConfirmed ||
+              item.status == SessionStatus.awaitingCoach ||
+              item.status == SessionStatus.absent;
+          return SessionDetailBody(
+            detail: detail,
+            result: recorded
+                ? SessionResultSection(
+                    sessionId: item.sessionId, date: item.date)
+                : null,
+          );
+        },
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(

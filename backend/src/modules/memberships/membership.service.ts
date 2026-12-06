@@ -428,6 +428,12 @@ export class MembershipService implements MembershipPort {
       } satisfies MembershipEvent);
   }
 
+  /** MembershipPort: gives back one session charged for an attendance that turned out to be an absence. */
+  async restoreSession(membershipId: string): Promise<void> {
+    const now = clock.now();
+    await this.repo.removeUsedSession(membershipId, localDate(now), now);
+  }
+
   async listRenewals(filter: RenewalFilter, limit: number, offset: number) {
     const { items, total } = await this.repo.listRenewals(filter, limit, offset);
     return { items: items.map(toRenewalView), total };

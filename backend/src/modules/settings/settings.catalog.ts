@@ -41,8 +41,11 @@ export const CONFIG_CATALOG: ConfigDefinition[] = [
   def('points.dp_monthly_cap', 'POINTS', 'INT', 1200, 'Maximum DP per member per month from regular activity', { min: 0 }),
   def('points.marks_monthly_cap', 'POINTS', 'INT', 150, 'Maximum HVP Marks per member per month from regular activity', { min: 0 }),
   def('points.completion_threshold', 'POINTS', 'INT', 70, 'Minimum completion percent for a session to count', { min: 1, max: 100 }),
-  def('points.marks_per_dp_divisor', 'POINTS', 'INT', 3, 'Session Marks = round(DP / divisor)', { min: 1 }),
-  def('points.attitude_dp', 'POINTS', 'INT', 10, 'DP granted for good attitude (once per member per session)', { min: 0 }),
+  def('points.marks_per_dp_divisor', 'POINTS', 'INT', 3, 'Not used by session awards (see points.session_marks)', { min: 1 }),
+  def('points.session_ontime_dp', 'POINTS', 'INT', 5, 'DP of a passed session for checking in on time', { min: 0 }),
+  def('points.session_drill_dp', 'POINTS', 'INT', 10, 'DP of a passed session for completing the drills (completion threshold)', { min: 0 }),
+  def('points.session_marks', 'POINTS', 'INT', 5, 'Marks of a passed session (at most once per member per day)', { min: 0 }),
+  def('points.attitude_dp', 'POINTS', 'INT', 5, 'DP granted for good attitude (once per member per session)', { min: 0 }),
   def('points.attitude_marks', 'POINTS', 'INT', 5, 'Marks granted for good attitude', { min: 0 }),
   def('points.academy_pass_dp', 'POINTS', 'INT', 70, 'DP for passing an Academy / exam session', { min: 0 }),
   def('points.academy_pass_marks', 'POINTS', 'INT', 25, 'Marks for passing an Academy / exam session', { min: 0 }),
@@ -85,6 +88,7 @@ export const CONFIG_CATALOG: ConfigDefinition[] = [
   def('checkin.opens_before_minutes', 'CHECKIN', 'INT', 45, 'Check-in opens this many minutes before a session starts', { min: 0 }),
   def('checkin.closes_after_minutes', 'CHECKIN', 'INT', 30, 'Check-in stays open this many minutes after a session starts', { min: 0 }),
   def('checkin.geofence_enabled', 'CHECKIN', 'BOOL', false, 'Reject check-ins made outside the branch geofence'),
+  def('attendance.on_time_grace_minutes', 'CHECKIN', 'INT', 0, 'Check-ins up to this many minutes after the start still count as on time (a session may override it)', { min: 0 }),
 
   // ---- App releases (group NOTIFICATION: raising a "latest" build notifies the phones) ----
   def('app.android_latest_build', 'NOTIFICATION', 'INT', 0, 'Newest Android build on the store; older apps are asked to update (0 = off)', { min: 0 }),

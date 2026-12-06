@@ -14,7 +14,7 @@ import type {
 } from './course.types';
 
 /** Packages of this many days or fewer are "1-month" packages: advanced lessons stay hidden. */
-const SHORT_PACKAGE_MAX_DAYS = 31;
+export const SHORT_PACKAGE_MAX_DAYS = 31;
 
 /** Learners (and only learners) have an enrolment and the 1-month restriction; staff read everything. */
 const isLearner = (roles: readonly string[]) => roles.length === 1 && roles[0] === Role.MEMBER;

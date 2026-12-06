@@ -1,0 +1,113 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/network/network_providers.dart';
+import '../../../core/state/submit_notifier.dart';
+import '../../auth/presentation/providers/auth_controller.dart';
+import '../../schedule/domain/schedule_dates.dart';
+import '../../schedule/presentation/providers/schedule_providers.dart'
+    show scheduleTodayProvider;
+import '../data/coach_attendance_api.dart';
+import '../data/coach_attendance_repository_impl.dart';
+import '../domain/coach_attendance_repository.dart';
+import '../domain/coach_session.dart';
+import '../domain/history.dart';
+import '../domain/roster_member.dart';
+
+/// Tests override this with a fake repository.
+final coachAttendanceRepositoryProvider = Provider<CoachAttendanceRepository>(
+  (ref) => CoachAttendanceRepositoryImpl(
+      CoachAttendanceApi(ref.watch(apiClientProvider))),
+);
+
+/// The day picked in the week view; its week is the one on screen.
+class CoachWeekDayNotifier extends Notifier<DateTime> {
+  @override
+  DateTime build() {
+    ref.watch(currentUserIdProvider); // a new account starts on today
+    return ref.watch(scheduleTodayProvider);
+  }
+
+  void select(DateTime day) => state = dateOnly(day);
+
+  /// Previous (-1) or next (+1) week, staying on the same weekday.
+  void shiftWeek(int delta) => state = shiftWeeks(state, delta);
+
+  void goToday() => state = ref.read(scheduleTodayProvider);
+}
+
+final coachWeekDayProvider =
+    NotifierProvider<CoachWeekDayNotifier, DateTime>(CoachWeekDayNotifier.new);
+
+/// My sessions of one week, keyed by its Monday.
+final coachWeekSessionsProvider = FutureProvider.autoDispose
+    .family<List<CoachSession>, DateTime>((ref, monday) {
+  ref.watch(currentUserIdProvider);
+  return ref.watch(coachAttendanceRepositoryProvider).sessionsOfWeek(monday);
+});
+
+/// Everyone on one session; the screen filters it locally.
+final coachRosterProvider = FutureProvider.autoDispose
+    .family<List<RosterMember>, String>((ref, sessionId) {
+  ref.watch(currentUserIdProvider);
+  return ref.watch(coachAttendanceRepositoryProvider).roster(sessionId);
+});
+
+/// The filter of the session screen; each session starts on "all".
+final rosterFilterProvider = StateProvider.autoDispose
+    .family<RosterFilter, String>((ref, sessionId) => RosterFilter.all);
+
+/// The learners picked on a session screen; null when not selecting.
+final rosterSelectionProvider = StateProvider.autoDispose
+    .family<Set<String>?, String>((ref, sessionId) => null);
+
+/// Progress and refusal of the review being saved.
+final reviewSubmitProvider =
+    NotifierProvider<SubmitNotifier, SubmitState>(SubmitNotifier.new);
+
+/// The current instant; tests pin it to open or close a session for review.
+final coachClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+/// The filter of the history tab; a new filter starts on page 1.
+class CoachHistoryQueryNotifier extends Notifier<HistoryQuery> {
+  @override
+  HistoryQuery build() {
+    ref.watch(currentUserIdProvider);
+    return const HistoryQuery();
+  }
+
+  void setStatus(HistoryStatus status) =>
+      state = HistoryQuery(status: status, from: state.from, to: state.to);
+
+  void setRange(DateTime? from, DateTime? to) =>
+      state = HistoryQuery(status: state.status, from: from, to: to);
+
+  void setPage(int page) => state = HistoryQuery(
+      status: state.status, from: state.from, to: state.to, page: page);
+
+  void clear() => state = const HistoryQuery();
+}
+
+final coachHistoryQueryProvider =
+    NotifierProvider<CoachHistoryQueryNotifier, HistoryQuery>(
+        CoachHistoryQueryNotifier.new);
+
+final coachHistoryProvider =
+    FutureProvider.autoDispose.family<HistoryPage, HistoryQuery>((ref, query) {
+  ref.watch(currentUserIdProvider);
+  return ref.watch(coachAttendanceRepositoryProvider).history(query);
+});
+
+/// Reloads everything a review changes.
+void refreshAfterReview(WidgetRef ref, String sessionId) {
+  ref.invalidate(coachRosterProvider(sessionId));
+  ref.invalidate(coachDaySessionsProvider);
+  ref.invalidate(coachWeekSessionsProvider);
+  ref.invalidate(coachHistoryProvider);
+}
+
+/// My sessions of one local day (date-only value).
+final coachDaySessionsProvider =
+    FutureProvider.autoDispose.family<List<CoachSession>, DateTime>((ref, day) {
+  ref.watch(currentUserIdProvider);
+  return ref.watch(coachAttendanceRepositoryProvider).sessionsOfDay(day);
+});

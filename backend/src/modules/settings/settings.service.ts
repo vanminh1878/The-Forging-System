@@ -1,4 +1,3 @@
-import type { PoolClient } from 'pg';
 import { badRequest } from '../../common/errors/app-error';
 import { DomainEvents, eventBus } from '../../common/events/event-bus';
 import { db } from '../../db/database';
@@ -17,7 +16,7 @@ interface ConfigRow {
 }
 
 // Per-transaction cache so a request reading many parameters hits the DB once.
-const cache = new WeakMap<PoolClient, Map<string, unknown>>();
+const cache = new WeakMap<object, Map<string, unknown>>();
 
 export interface ConfigEntry extends ConfigDefinition {
   value: unknown;
@@ -28,12 +27,12 @@ export interface ConfigEntry extends ConfigDefinition {
 export class SettingsService {
   constructor(private readonly audit?: AuditService) {}
   private async load(): Promise<Map<string, unknown>> {
-    const client = db.current();
-    const hit = cache.get(client);
+    const tx = db.currentTx();
+    const hit = cache.get(tx);
     if (hit) return hit;
     const rows = await sql.many<ConfigRow>('SELECT key, value FROM system_configs');
     const map = new Map(rows.map((r) => [r.key, r.value]));
-    cache.set(client, map);
+    cache.set(tx, map);
     return map;
   }
 
@@ -102,7 +101,7 @@ export class SettingsService {
       after: value,
       reason,
     });
-    cache.delete(db.current());
+    cache.delete(db.currentTx());
     const previous = before ? before.value : def.defaultValue;
     const changed: ConfigChangedEvent = { key, before: previous, after: value };
     await eventBus.emit(DomainEvents.CONFIG_CHANGED, changed);
@@ -140,7 +139,7 @@ export class SettingsService {
         after: null,
         reason,
       });
-      cache.delete(db.current());
+      cache.delete(db.currentTx());
       return;
     }
     await this.set(key, version.beforeData, actorId, reason);

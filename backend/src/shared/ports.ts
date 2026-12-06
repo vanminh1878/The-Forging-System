@@ -31,4 +31,9 @@ export interface MembershipPort {
    * Throws 422 MEMBERSHIP_NOT_USABLE when the membership is not ACTIVE or has no sessions left.
    */
   consumeSession(membershipId: string): Promise<void>;
+  /**
+   * Gives one charged session back (the coach marked the learner absent). Reopens a package that was
+   * COMPLETED by it when the package has not ended and the learner has no other ACTIVE one.
+   */
+  restoreSession(membershipId: string): Promise<void>;
 }

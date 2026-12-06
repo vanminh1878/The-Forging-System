@@ -64,10 +64,29 @@ const _m = <String, SettingUiMetadata>{
       max: 100,
       section: 'Buổi tập'),
   'points.marks_per_dp_divisor': SettingUiMetadata(
-      title: 'Tỷ lệ quy đổi Marks',
-      description: 'Số DP dùng để quy đổi ra một Marks.',
+      title: 'Tỷ lệ quy đổi Marks (không còn dùng)',
+      description:
+          'Điểm buổi tập không dùng tỷ lệ này, xem "Marks mỗi buổi đạt".',
       unit: 'DP / Marks',
       min: 1,
+      section: 'Buổi tập'),
+  'points.session_ontime_dp': SettingUiMetadata(
+      title: 'DP đúng giờ',
+      description: 'DP cộng cho buổi đạt khi học viên check-in đúng giờ.',
+      unit: 'DP',
+      min: 0,
+      section: 'Buổi tập'),
+  'points.session_drill_dp': SettingUiMetadata(
+      title: 'DP hoàn thành bài tập',
+      description: 'DP cộng khi buổi tập đạt ngưỡng hoàn thành.',
+      unit: 'DP',
+      min: 0,
+      section: 'Buổi tập'),
+  'points.session_marks': SettingUiMetadata(
+      title: 'Marks mỗi buổi đạt',
+      description: 'Marks của một buổi đạt, tối đa một lần mỗi ngày.',
+      unit: 'Marks',
+      min: 0,
       section: 'Buổi tập'),
   'points.attitude_dp': SettingUiMetadata(
       title: 'Thưởng DP thái độ',
@@ -174,6 +193,12 @@ const _m = <String, SettingUiMetadata>{
   'checkin.geofence_enabled': SettingUiMetadata(
       title: 'Yêu cầu vị trí chi nhánh',
       description: 'Từ chối check-in khi học viên ở ngoài khu vực chi nhánh.'),
+  'attendance.on_time_grace_minutes': SettingUiMetadata(
+      title: 'Ân hạn đúng giờ',
+      description:
+          'Check-in trễ không quá số phút này vẫn tính đúng giờ. Từng buổi tập có thể đặt riêng.',
+      unit: 'phút',
+      min: 0),
   'challenge.monthly_reward_limit': SettingUiMetadata(title: 'Giới hạn thử thách có thưởng mỗi tháng', description: 'Số thử thách có thưởng tối đa một học viên được nhận trong tháng.', unit: 'thử thách', min: 0),
   'challenge.nudge_hours_before_end': SettingUiMetadata(title: 'Nhắc trước khi thử thách kết thúc', description: 'Thời điểm gửi nhắc học viên chưa hoàn thành thử thách.', unit: 'giờ', min: 1),
   'armory.pending_pickup_expiry_days': SettingUiMetadata(title: 'Hạn nhận quà', description: 'Số ngày chờ tối đa trước khi yêu cầu nhận quà hết hạn.', unit: 'ngày', min: 1),
