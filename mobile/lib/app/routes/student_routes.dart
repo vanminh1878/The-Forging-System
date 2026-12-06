@@ -16,6 +16,7 @@ import '../../features/courses/presentation/course_detail_screen.dart';
 import '../../features/courses/presentation/courses_screen.dart';
 import '../../features/courses/presentation/lesson_detail_screen.dart';
 import '../../features/fighter_record/presentation/screens/fighter_record_screen.dart';
+import '../../features/leaderboard/presentation/screens/leaderboard_screen.dart';
 import '../../features/membership/presentation/screens/membership_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/notifications/presentation/widgets/notification_bell.dart';
@@ -105,6 +106,12 @@ List<RouteBase> studentRoutes() => <RouteBase>[
       GoRoute(
         path: StudentPaths.streak,
         builder: (context, state) => const StreakScreen(),
+      ),
+      GoRoute(
+        path: StudentPaths.leaderboard,
+        builder: (context, state) => LeaderboardScreen(
+          showResults: state.uri.queryParameters['tab'] == 'results',
+        ),
       ),
       GoRoute(
         path: StudentPaths.challenges,

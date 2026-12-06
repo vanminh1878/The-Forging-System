@@ -18,6 +18,7 @@ export const NotificationEvent = {
   MEMBERSHIP_EXPIRE: 'MEMBERSHIP_EXPIRE',
   MEMBERSHIP_STATUS: 'MEMBERSHIP_STATUS',
   COMEBACK_BONUS: 'COMEBACK_BONUS',
+  LEADERBOARD_TOP: 'LEADERBOARD_TOP',
   RENEWAL_SENT: 'RENEWAL_SENT',
   RENEWAL_COMPLETED: 'RENEWAL_COMPLETED',
   RENEWAL_CANCELLED: 'RENEWAL_CANCELLED',
@@ -48,6 +49,7 @@ export const NotificationEvent = {
   ARMORY_ORDER: 'ARMORY_ORDER',
   RANK_UP: 'RANK_UP',
   RANK_DOWN: 'RANK_DOWN',
+  LEADERBOARD_CLOSED: 'LEADERBOARD_CLOSED',
 } as const;
 
 export type NotificationEventType = (typeof NotificationEvent)[keyof typeof NotificationEvent];
@@ -56,6 +58,7 @@ export type NotificationEventType = (typeof NotificationEvent)[keyof typeof Noti
 const PUSH_BANNERS: Partial<Record<string, string>> = {
   [NotificationEvent.SESSION_CANCELLED]: 'cancelled',
   [NotificationEvent.RANK_EARNED]: 'rank',
+  [NotificationEvent.LEADERBOARD_TOP]: 'rank',
   [NotificationEvent.ARMORY_READY]: 'gift',
   [NotificationEvent.BROADCAST]: 'news',
   [NotificationEvent.APP_UPDATE]: 'update',
@@ -144,6 +147,13 @@ export const DEFAULT_TEMPLATES: TemplateDefinition[] = [
     timing: 'Tự động - khi quay lại sau ≥14 ngày vắng',
     title: 'WELCOME BACK',
     body: 'WELCOME BACK. Sau {days} ngày vắng, bạn nhận +{dp} DP.',
+  },
+  {
+    event: NotificationEvent.LEADERBOARD_TOP,
+    name: 'TOP {position}',
+    timing: 'Khi chốt mùa bảng xếp hạng DP cuối năm',
+    title: 'TOP {position} · THE BOARD {year}',
+    body: 'Bạn kết thúc mùa {year} ở hạng {position} với {dp} DP. Phần thưởng: {prize}.',
   },
 ];
 

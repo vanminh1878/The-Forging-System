@@ -52,6 +52,8 @@ abstract final class StudentPaths {
       : '$checkinScan?sessionId=${Uri.encodeQueryComponent(sessionId)}';
   static const String fighterRecord = '/student/fighter-record';
   static const String streak = '/student/streak';
+  static const String leaderboard = '/student/leaderboard';
+  static const String leaderboardResults = '$leaderboard?tab=results';
   static const String challenges = '/student/challenges';
   static const String currentChallenges = '/student/challenges/current';
   static const String notifications = '/student/notifications';
@@ -136,6 +138,11 @@ abstract final class AdminPaths {
   static const String configHistory = '/admin/settings/history';
   static const String pointsAdjustment = '/admin/points/adjustments';
   static const String rankConfiguration = '/admin/settings/ranks';
+  static const String leaderboard = '/admin/settings/leaderboard';
+  static const String leaderboardSeasonPattern =
+      '/admin/settings/leaderboard/:year';
+  static String leaderboardSeason(int year) =>
+      '/admin/settings/leaderboard/$year';
   static const String armoryRewards = '/admin/settings/armory/rewards';
   static String armoryRewardsForTier(String tierCode) =>
       '$armoryRewards?tierCode=${Uri.encodeQueryComponent(tierCode)}';

@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bootTestApp, ownerQuery, registerMember } from '../helpers/test-app';
 
@@ -35,6 +37,9 @@ describe('leaderboard seasons and winners schema (LB-01)', () => {
   });
 
   it('creates the season in progress for the academy, on local calendar-year bounds', async () => {
+    // bootTestApp() truncates the tables, so the one-off backfill of the migration is replayed here.
+    const migration = await readFile(path.resolve(__dirname, '../../db/migrations/0012_leaderboard_seasons.sql'), 'utf8');
+    await ownerQuery(migration.slice(migration.indexOf('insert into leaderboard_seasons')));
     const [row] = await ownerQuery<{ year: number; start_local: string; end_local: string; status: string }>(
       `SELECT season_year AS year,
               to_char(starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI') AS start_local,
