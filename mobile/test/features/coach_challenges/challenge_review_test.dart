@@ -137,7 +137,8 @@ void main() {
     expect(find.text('Duyệt Challenge'), findsNothing);
     expect(find.text('Bao cát bền bỉ'), findsOneWidget);
     expect(find.text('Nguyễn Văn A · HVP0001'), findsOneWidget);
-    expect(find.text('5 / 5'), findsOneWidget);
+    expect(find.text('5 / 5'), findsNothing);
+    expect(find.text('Hoàn thành bằng ảnh minh chứng.'), findsOneWidget);
     expect(find.text('CHỜ DUYỆT HOÀN THÀNH'), findsOneWidget);
     expect(find.text('Học viên chưa nộp ảnh minh chứng.'), findsOneWidget);
     expect(tester.takeException(), isNull);

@@ -18,15 +18,15 @@ import '../features/notifications/presentation/widgets/push_invite_view.dart';
 import 'route_paths.dart';
 import 'router.dart';
 
-/// Where tapping a push leads: a learner goes to the screen the news is about (or the inbox), staff
-/// to the inbox of their role.
+/// Where tapping a push leads: a learner goes to its subject; staff goes to its actionable queue.
 NotificationTarget pushDestination(String event, AppRole role) =>
     switch (role) {
       AppRole.student => notificationTarget(event) ??
           const NotificationTarget(StudentPaths.notifications),
-      AppRole.coach => const NotificationTarget(CoachPaths.notifications),
-      AppRole.reception =>
-        const NotificationTarget(ReceptionPaths.notifications),
+      AppRole.coach => coachNotificationTarget(event) ??
+          const NotificationTarget(CoachPaths.notifications),
+      AppRole.reception => receptionNotificationTarget(event) ??
+          const NotificationTarget(ReceptionPaths.notifications),
       AppRole.admin =>
         const NotificationTarget(AdminPaths.notifications, isTab: true),
     };

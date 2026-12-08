@@ -58,3 +58,24 @@ NotificationTarget? notificationTarget(String eventType) {
       return null;
   }
 }
+
+/// Staff notifications lead to the role's working queue, never into learner routes.
+NotificationTarget? coachNotificationTarget(String eventType) {
+  if (eventType == 'CHALLENGE_EVIDENCE') {
+    return const NotificationTarget(CoachPaths.challenge, isTab: true);
+  }
+  if (eventType.startsWith('RANK_TRIAL')) {
+    return const NotificationTarget(CoachPaths.rankTrial, isTab: true);
+  }
+  return null;
+}
+
+NotificationTarget? receptionNotificationTarget(String eventType) {
+  if (eventType == 'ARMORY_ORDER') {
+    return const NotificationTarget(ReceptionPaths.handover, isTab: true);
+  }
+  if (eventType == 'RENEWAL_REQUEST' || eventType == 'MEMBERSHIP_EXPIRE') {
+    return const NotificationTarget(ReceptionPaths.memberships, isTab: true);
+  }
+  return null;
+}

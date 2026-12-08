@@ -218,16 +218,26 @@ void main() {
   });
 
   test(
-      'a tapped push leads the learner to its subject and staff to their inbox',
+      'a tapped push leads the learner to its subject and staff to its working queue',
       () {
     expect(pushDestination('RANK_EARNED', AppRole.student).path,
         StudentPaths.fighterRecord);
     expect(pushDestination('BROADCAST', AppRole.student).path,
         StudentPaths.notifications);
-    expect(pushDestination('ARMORY_ORDER', AppRole.reception).path,
-        ReceptionPaths.notifications);
-    expect(pushDestination('CHALLENGE_EVIDENCE', AppRole.coach).path,
-        CoachPaths.notifications);
+    expect((
+      pushDestination('ARMORY_ORDER', AppRole.reception).path,
+      pushDestination('ARMORY_ORDER', AppRole.reception).isTab
+    ), (
+      ReceptionPaths.handover,
+      true
+    ));
+    expect((
+      pushDestination('CHALLENGE_EVIDENCE', AppRole.coach).path,
+      pushDestination('CHALLENGE_EVIDENCE', AppRole.coach).isTab
+    ), (
+      CoachPaths.challenge,
+      true
+    ));
     final admin = pushDestination('RANK_TRIAL_ADMIN', AppRole.admin);
     expect((admin.path, admin.isTab), (AdminPaths.notifications, true));
   });

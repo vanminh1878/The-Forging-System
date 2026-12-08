@@ -201,27 +201,34 @@ class _ReviewCard extends ConsumerWidget {
           Text('${item.memberFullName} · ${item.memberCode}',
               style: context.txt.bodySmall),
           const SizedBox(height: 8),
-          // ---- Progress row with visual bar ----
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: <Widget>[
-              Text('TIẾN ĐỘ', style: context.txt.caption),
-              Text('${item.progressValue} / ${item.target}',
-                  style: context.txt.bodySmall),
-            ],
-          ),
-          const SizedBox(height: 4),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: item.target == 0
-                  ? 0
-                  : (item.progressValue / item.target).clamp(0.0, 1.0),
-              minHeight: 8,
-              backgroundColor: context.hvp.surfaceHighest,
-              color: context.hvp.gold,
+          if (item.completionMethod == 'ATTENDANCE') ...<Widget>[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: <Widget>[
+                Text('TIẾN ĐỘ ĐIỂM DANH', style: context.txt.caption),
+                Text('${item.progressValue} / ${item.target}',
+                    style: context.txt.bodySmall),
+              ],
             ),
-          ),
+            const SizedBox(height: 4),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: item.target == 0
+                    ? 0
+                    : (item.progressValue / item.target).clamp(0.0, 1.0),
+                minHeight: 8,
+                backgroundColor: context.hvp.surfaceHighest,
+                color: context.hvp.gold,
+              ),
+            ),
+          ] else
+            Text(
+              item.status == 'REWARDED'
+                  ? 'Bằng chứng đã được duyệt và phát thưởng.'
+                  : 'Hoàn thành bằng ảnh minh chứng.',
+              style: context.txt.bodySmall,
+            ),
           const SizedBox(height: 8),
           Wrap(spacing: 12, runSpacing: 4, children: <Widget>[
             StatusChip(

@@ -11,6 +11,7 @@ import '../../features/coach_attendance/presentation/screens/coach_session_scree
 import '../../features/coach_attendance/presentation/screens/coach_today_tab.dart';
 import '../../features/coach_challenges/presentation/challenge_review_tab.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
+import '../../features/notifications/presentation/notification_target.dart';
 import '../../features/notifications/presentation/widgets/notification_bell.dart';
 import '../route_paths.dart';
 import '../shell/shell_tab.dart';
@@ -82,6 +83,7 @@ List<RouteBase> coachRoutes() => <RouteBase>[
       GoRoute(
         path: CoachPaths.notifications,
         builder: (context, state) => const NotificationsScreen(
-            enableTargets: false, enableIndividualRead: false),
+            enableIndividualRead: false,
+            targetForEvent: coachNotificationTarget),
       ),
     ];
