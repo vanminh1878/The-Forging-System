@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/design/hvp_icons.dart';
-import '../../core/widgets/coming_soon_page.dart';
 import '../../features/auth/domain/auth_user.dart';
 import '../../features/branch_admin/presentation/screens/admin_settings_page.dart';
 import '../../features/audit_logs/presentation/audit_logs_screen.dart';
@@ -19,6 +18,7 @@ import '../../features/class_admin/presentation/screens/class_list_screen.dart';
 import '../../features/reception_memberships/presentation/screens/admin_renewal_requests_screen.dart';
 import '../../features/admin_challenges/presentation/admin_challenge_form_screen.dart';
 import '../../features/admin_challenges/presentation/admin_challenges_screen.dart';
+import '../../features/admin_dashboard/presentation/admin_dashboard_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/notifications/presentation/widgets/notification_bell.dart';
 import '../../features/staff/presentation/screens/staff_directory_screen.dart';
@@ -40,11 +40,7 @@ List<RouteBase> adminRoutes() => <RouteBase>[
             label: 'Dashboard',
             icon: HvpIcons.chart,
             activeIcon: HvpIcons.chartFill,
-            builder: (_) => const ComingSoonPage(
-              title: 'Dashboard',
-              owner: 'feature: admin_dashboard',
-              icon: HvpIcons.chart,
-            ),
+            builder: (_) => const AdminDashboardScreen(),
           ),
           ShellTab(
             path: AdminPaths.members,

@@ -15,6 +15,8 @@ import 'package:hvp_forging/features/auth/presentation/providers/auth_providers.
 import 'package:hvp_forging/features/admin_challenges/domain/admin_challenge.dart';
 import 'package:hvp_forging/features/admin_challenges/presentation/admin_challenge_providers.dart';
 import 'package:hvp_forging/features/admin_challenges/presentation/admin_challenges_screen.dart';
+import 'package:hvp_forging/features/admin_dashboard/domain/dashboard_summary.dart';
+import 'package:hvp_forging/features/admin_dashboard/presentation/admin_dashboard_providers.dart';
 import 'package:hvp_forging/features/auth/presentation/screens/login_screen.dart';
 import 'package:hvp_forging/features/fighter_record/presentation/providers/fighter_record_providers.dart';
 import 'package:hvp_forging/features/home/domain/home_summary.dart';
@@ -50,6 +52,40 @@ class _FakeAdminChallengeRepository implements AdminChallengeRepository {
       {required bool enabled, required String reason}) async {}
 }
 
+class _FakeAdminDashboardRepository implements AdminDashboardRepository {
+  @override
+  Future<List<DashboardRisk>> riskMembers(
+          {String? query, String? branchId}) async =>
+      const <DashboardRisk>[];
+
+  @override
+  Future<void> remindRiskMember(String memberId, {String? branchId}) async {}
+
+  @override
+  Future<DashboardSummary> summary(
+          {required String period, String? branchId}) async =>
+      const DashboardSummary(
+        activity: DashboardActivity(
+            activeMembers: 0,
+            attendedMembers: 0,
+            attendanceRate: 0,
+            weeklyActiveRate: 0,
+            attendanceSeries: <DashboardAttendancePoint>[]),
+        weeklyGoal: DashboardWeeklyGoal(membersAtGoal: 0, hitRate: 0),
+        challenges: DashboardChallenges(
+            completed: 0, participants: 0, completionRate: 0),
+        rankDistribution: <DashboardRank>[],
+        marks: DashboardMarks(issued: 0, redeemed: 0, circulating: 0),
+        retention: DashboardRetention(
+            renewalsCompleted: 0, renewalRequests: 0, comebackMembers: 0),
+        risks: <DashboardRisk>[],
+        armory: DashboardArmory(
+            pendingRedemptions: 0,
+            deliveredRedemptions: 0,
+            history: <DashboardRedemption>[]),
+      );
+}
+
 class _FakeHomeRepository implements HomeRepository {
   @override
   Future<HomeSummary> summary() async => const HomeSummary(
@@ -83,6 +119,8 @@ Future<ProviderContainer> _pumpApp(
         authRepositoryProvider.overrideWithValue(repo),
         adminChallengeRepositoryProvider
             .overrideWithValue(_FakeAdminChallengeRepository()),
+        adminDashboardRepositoryProvider
+            .overrideWithValue(_FakeAdminDashboardRepository()),
         profileRepositoryProvider.overrideWithValue(FakeProfileRepository()),
         fighterRecordRepositoryProvider
             .overrideWithValue(FakeFighterRecordRepository()),
