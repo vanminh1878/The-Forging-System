@@ -26,6 +26,7 @@ class NotificationsScreen extends ConsumerWidget {
     this.enableTargets = true,
     this.enableIndividualRead = true,
     this.embedded = false,
+    this.targetForEvent,
   });
 
   /// True when shown as a shell tab: the shell already draws the header, so this screen has none and
@@ -39,6 +40,9 @@ class NotificationsScreen extends ConsumerWidget {
   /// Staff inboxes are shared per role, so only "read all" changes their
   /// shared read state. A tap must not pretend to read one item locally.
   final bool enableIndividualRead;
+
+  /// Role-specific destination for staff notifications.
+  final NotificationTarget? Function(String eventType)? targetForEvent;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -113,7 +117,9 @@ class NotificationsScreen extends ConsumerWidget {
                         }
                         if (!enableTargets) return;
                         // The learner came for the screen: go there even when marking it read failed.
-                        final target = notificationTarget(item.eventType);
+                        final target = targetForEvent != null
+                            ? targetForEvent!(item.eventType)
+                            : notificationTarget(item.eventType);
                         if (target == null) return;
                         if (target.isTab) {
                           context.go(target.path);

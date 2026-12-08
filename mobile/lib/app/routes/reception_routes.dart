@@ -16,6 +16,7 @@ import '../../features/reception_memberships/presentation/screens/member_detail_
 import '../../features/reception_memberships/presentation/screens/reception_memberships_tab.dart';
 import '../../features/reception_stock/presentation/reception_stock_tab.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
+import '../../features/notifications/presentation/notification_target.dart';
 import '../../features/notifications/presentation/widgets/notification_bell.dart';
 import '../route_paths.dart';
 import '../shell/profile_tab.dart';
@@ -114,6 +115,7 @@ List<RouteBase> receptionRoutes() => <RouteBase>[
       GoRoute(
         path: ReceptionPaths.notifications,
         builder: (context, state) => const NotificationsScreen(
-            enableTargets: false, enableIndividualRead: false),
+            enableIndividualRead: false,
+            targetForEvent: receptionNotificationTarget),
       ),
     ];
