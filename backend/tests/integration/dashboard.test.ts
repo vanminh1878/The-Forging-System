@@ -1,0 +1,84 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { fixedClock, resetClock, setClock } from '../../src/common/utils/clock';
+import { sql } from '../../src/db/sql';
+import { bearer, bootTestApp, createStaff, login, nextPhone, registerMember } from '../helpers/test-app';
+import type { TestContext } from '../helpers/test-app';
+
+const NOW = new Date('2026-12-02T03:00:00Z');
+
+describe('admin dashboard', () => {
+  let ctx: TestContext;
+  let adminToken: string;
+  let memberToken: string;
+  let memberId: string;
+
+  beforeAll(async () => {
+    ctx = await bootTestApp();
+  });
+
+  beforeEach(async () => {
+    setClock(fixedClock(NOW));
+    const admin = await createStaff({ role: 'ADMIN', fullName: 'Dashboard Admin', phone: nextPhone() });
+    adminToken = (await login(ctx.api, admin.phone)).token;
+    const member = await registerMember(ctx.api, { fullName: 'Rủi ro Dashboard' });
+    memberToken = member.token;
+    memberId = member.userId;
+  });
+
+  afterEach(resetClock);
+
+  it('returns aggregate dashboard data only to admins', async () => {
+    expect((await ctx.api.get('/api/v1/admin/dashboard')).status).toBe(401);
+    expect((await ctx.api.get('/api/v1/admin/dashboard').set(bearer(memberToken))).status).toBe(403);
+
+    const res = await ctx.api
+      .get('/api/v1/admin/dashboard')
+      .query({ period: 'MONTH' })
+      .set(bearer(adminToken));
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({
+      period: 'MONTH',
+      activity: { activeMembers: 1, attendanceSeries: expect.any(Array) },
+      weeklyGoal: { membersAtGoal: 0 },
+      marks: { issued: 0, redeemed: 0, circulating: 0 },
+      armory: { pendingRedemptions: 0, deliveredRedemptions: 0 },
+    });
+    expect(res.body.data.risks).toContainEqual(
+      expect.objectContaining({ memberId, fullName: 'Rủi ro Dashboard' }),
+    );
+  });
+
+  it('lists risk members for admins and searches by member name', async () => {
+    expect((await ctx.api.get('/api/v1/admin/dashboard/risks').set(bearer(memberToken))).status).toBe(403);
+    const res = await ctx.api
+      .get('/api/v1/admin/dashboard/risks')
+      .query({ q: 'Rủi ro' })
+      .set(bearer(adminToken));
+    expect(res.status).toBe(200);
+    expect(res.body.data).toContainEqual(expect.objectContaining({ memberId, fullName: 'Rủi ro Dashboard' }));
+  });
+
+  it('sends one auditable personal reminder per risk member per day', async () => {
+    const path = `/api/v1/admin/dashboard/risks/${memberId}/remind`;
+    expect((await ctx.api.post(path).set(bearer(memberToken))).status).toBe(403);
+    expect((await ctx.api.post(path).set(bearer(adminToken))).status).toBe(200);
+    expect((await ctx.api.post(path).set(bearer(adminToken))).status).toBe(409);
+    expect(
+      await ctx.tx(() =>
+        sql.scalar<number>(
+          `SELECT count(*)::int FROM notifications WHERE user_id=$1 AND event_type='DASHBOARD_RISK_REMINDER'`,
+          [memberId],
+        ),
+      ),
+    ).toBe(1);
+    expect(
+      await ctx.tx(() =>
+        sql.scalar<number>(
+          `SELECT count(*)::int FROM audit_logs WHERE entity_id=$1 AND action='DASHBOARD_RISK_REMINDER_SENT'`,
+          [memberId],
+        ),
+      ),
+    ).toBe(1);
+  });
+});
