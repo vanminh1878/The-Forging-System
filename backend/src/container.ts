@@ -23,6 +23,9 @@ import { ChallengeService } from './modules/challenges/challenge.service';
 import { HomeRepository } from './modules/home/home.repository';
 import { homeRoutes } from './modules/home/home.routes';
 import { HomeService } from './modules/home/home.service';
+import { DashboardRepository } from './modules/dashboard/dashboard.repository';
+import { dashboardRoutes } from './modules/dashboard/dashboard.routes';
+import { DashboardService } from './modules/dashboard/dashboard.service';
 import { createOtpSender } from './modules/auth/otp.sender';
 import type { OtpSender } from './modules/auth/otp.sender';
 import { MemberRepository } from './modules/members/member.repository';
@@ -125,6 +128,7 @@ export interface Container {
     streak: StreakService;
     home: HomeService;
     attendance: AttendanceService;
+    dashboard: DashboardService;
     // [services:feature-modules] (declare as `name: Type;` and assign in the module block below)
   };
   storage: StorageService;
@@ -182,6 +186,7 @@ export function buildContainer(overrides: ContainerOverrides = {}): Container {
   const redemptions = new RedemptionService(new RedemptionRepository(), audit, points, notifications);
   const challenges = new ChallengeService(new ChallengeRepository(), audit, points, settings, notifications);
   const home = new HomeService(new HomeRepository());
+  const dashboard = new DashboardService(new DashboardRepository(), audit, notifications);
   const adminArmory = new AdminArmoryService(new AdminArmoryRepository(), audit);
   const inventory = new InventoryService(new InventoryRepository(), audit);
   const streak = new StreakService(new StreakRepository(), settings, points, audit, notifications);
@@ -203,6 +208,7 @@ export function buildContainer(overrides: ContainerOverrides = {}): Container {
     inventory,
     streak,
     home,
+    dashboard,
   } as Container['services'];
 
   registerJob({
@@ -343,6 +349,7 @@ export function buildContainer(overrides: ContainerOverrides = {}): Container {
     redemptionRoutes(redemptions),
     challengeRoutes(challenges),
     homeRoutes(home),
+    dashboardRoutes(dashboard),
     adminArmoryRoutes(adminArmory),
     inventoryRoutes(inventory),
     streakRoutes(streak),
