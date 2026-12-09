@@ -241,6 +241,10 @@ class _Activity extends StatelessWidget {
                   value: data.attendanceRate / 100, minHeight: 8),
               const SizedBox(height: 6),
               Text('${data.attendanceRate}% học viên active đã có buổi tập.',
+                  style: context.txt.bodySmall),
+              const SizedBox(height: 4),
+              Text(
+                  'TB ${data.averageSessionsPerMember.toStringAsFixed(1)} buổi / học viên',
                   style: context.txt.bodySmall)
             ]))
       ]);
@@ -338,6 +342,10 @@ class _GoalsAndChallenges extends StatelessWidget {
               const SizedBox(height: 6),
               Text('Tỷ lệ đạt mục tiêu: ${goal.hitRate}%',
                   style: context.txt.bodySmall),
+              const SizedBox(height: 8),
+              Text(
+                  'Giữ streak 4 / 8 / 12 tuần: ${goal.streakRetention.weeks4}% · ${goal.streakRetention.weeks8}% · ${goal.streakRetention.weeks12}%',
+                  style: context.txt.bodySmall),
               const Divider(),
               IconLabel(
                   icon: HvpIcons.flag,
@@ -405,6 +413,13 @@ class _RanksAndMarks extends StatelessWidget {
               child: IconLabel(
                   icon: HvpIcons.coins,
                   label: '${formatInt(marks.circulating)} Marks đang lưu hành',
+                  style: context.txt.body)),
+          const SizedBox(height: 8),
+          HvpCard(
+              child: IconLabel(
+                  icon: HvpIcons.gift,
+                  label:
+                      'Giá vốn quà đã giao: ${formatInt(marks.giftCostVnd)} đ',
                   style: context.txt.body))
         ]);
   }
@@ -436,7 +451,7 @@ class _Retention extends StatelessWidget {
         const SizedBox(height: 8),
         HvpCard(
             child: Text(
-                '${retention.renewalRequests} yêu cầu gia hạn được tạo trong kỳ.',
+                '${retention.renewalRequests} yêu cầu gia hạn · hoàn tất ${retention.renewalRate}%.',
                 style: context.txt.bodySmall))
       ]);
 }
@@ -561,6 +576,11 @@ class _Armory extends StatelessWidget {
                   value: armory.deliveredRedemptions,
                   icon: HvpIcons.checks))
         ]),
+        const SizedBox(height: 8),
+        HvpCard(
+            child: Text(
+                'Tồn kho: ${armory.totalStock} quà · hết hàng: ${armory.outOfStockRewards}',
+                style: context.txt.bodySmall)),
         const SizedBox(height: 8),
         HvpCard(
             child: Column(

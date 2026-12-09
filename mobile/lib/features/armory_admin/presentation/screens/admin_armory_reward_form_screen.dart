@@ -34,6 +34,8 @@ class _AdminArmoryRewardFormScreenState
       TextEditingController(text: widget.reward?.imageUrl ?? '');
   late final _marksCost =
       TextEditingController(text: widget.reward?.marksCost.toString() ?? '');
+  late final _costVnd =
+      TextEditingController(text: widget.reward?.costVnd.toString() ?? '0');
   late final _stock =
       TextEditingController(text: widget.reward?.stock.toString() ?? '0');
   late final _limit = TextEditingController(
@@ -69,6 +71,7 @@ class _AdminArmoryRewardFormScreenState
     _description.dispose();
     _imageUrl.dispose();
     _marksCost.dispose();
+    _costVnd.dispose();
     _stock.dispose();
     _limit.dispose();
     _pickupDays.dispose();
@@ -99,6 +102,7 @@ class _AdminArmoryRewardFormScreenState
       sku: _sku.text,
       name: _name.text,
       marksCost: _integer(_marksCost.text)!,
+      costVnd: _integer(_costVnd.text)!,
       stock: _integer(_stock.text)!,
       description: _description.text.trim().isEmpty ? null : _description.text,
       imageUrl: _imageUrl.text.trim().isEmpty ? null : _imageUrl.text,
@@ -121,6 +125,7 @@ class _AdminArmoryRewardFormScreenState
                   sku: base.sku,
                   name: base.name,
                   marksCost: base.marksCost,
+                  costVnd: base.costVnd,
                   stock: base.stock,
                   description: base.description,
                   imageUrl: base.imageUrl,
@@ -228,6 +233,16 @@ class _AdminArmoryRewardFormScreenState
                         FilteringTextInputFormatter.digitsOnly
                       ],
                       validator: (value) => _positive(value, 'Giá Marks')),
+                  const SizedBox(height: 16),
+                  HvpTextField(
+                      label: 'Giá vốn (VNĐ)',
+                      controller: _costVnd,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: <TextInputFormatter>[
+                        FilteringTextInputFormatter.digitsOnly
+                      ],
+                      validator: (value) =>
+                          _positive(value, 'Giá vốn', zeroAllowed: true)),
                   const SizedBox(height: 16),
                   HvpTextField(
                       label: 'Tồn kho',

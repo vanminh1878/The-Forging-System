@@ -26,6 +26,8 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
           attendedMembers: intOf(activity, 'attendedMembers'),
           attendanceRate: intOf(activity, 'attendanceRate'),
           weeklyActiveRate: intOf(activity, 'weeklyActiveRate'),
+          averageSessionsPerMember:
+              (activity['averageSessionsPerMember'] as num?)?.toDouble() ?? 0,
           attendanceSeries: asList(activity['attendanceSeries']).map((v) {
             final x = asMap(v);
             return DashboardAttendancePoint(
@@ -33,7 +35,11 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
           }).toList(growable: false)),
       weeklyGoal: DashboardWeeklyGoal(
           membersAtGoal: intOf(weekly, 'membersAtGoal'),
-          hitRate: intOf(weekly, 'hitRate')),
+          hitRate: intOf(weekly, 'hitRate'),
+          streakRetention: DashboardStreakRetention(
+              weeks4: intOf(asMap(weekly['streakRetention']), 'weeks4'),
+              weeks8: intOf(asMap(weekly['streakRetention']), 'weeks8'),
+              weeks12: intOf(asMap(weekly['streakRetention']), 'weeks12'))),
       challenges: DashboardChallenges(
           completed: intOf(challenges, 'completed'),
           participants: intOf(challenges, 'participants'),
@@ -48,10 +54,12 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
       marks: DashboardMarks(
           issued: intOf(marks, 'issued'),
           redeemed: intOf(marks, 'redeemed'),
-          circulating: intOf(marks, 'circulating')),
+          circulating: intOf(marks, 'circulating'),
+          giftCostVnd: intOf(marks, 'giftCostVnd')),
       retention: DashboardRetention(
           renewalsCompleted: intOf(retention, 'renewalsCompleted'),
           renewalRequests: intOf(retention, 'renewalRequests'),
+          renewalRate: intOf(retention, 'renewalRate'),
           comebackMembers: intOf(retention, 'comebackMembers')),
       risks: asList(j['risks']).map((v) {
         final x = asMap(v);
@@ -65,6 +73,8 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
       armory: DashboardArmory(
           pendingRedemptions: intOf(armory, 'pendingRedemptions'),
           deliveredRedemptions: intOf(armory, 'deliveredRedemptions'),
+          totalStock: intOf(armory, 'totalStock'),
+          outOfStockRewards: intOf(armory, 'outOfStockRewards'),
           history: asList(armory['history']).map((v) {
             final x = asMap(v);
             return DashboardRedemption(

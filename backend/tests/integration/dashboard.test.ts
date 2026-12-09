@@ -39,10 +39,11 @@ describe('admin dashboard', () => {
     expect(res.status).toBe(200);
     expect(res.body.data).toMatchObject({
       period: 'MONTH',
-      activity: { activeMembers: 1, attendanceSeries: expect.any(Array) },
-      weeklyGoal: { membersAtGoal: 0 },
-      marks: { issued: 0, redeemed: 0, circulating: 0 },
-      armory: { pendingRedemptions: 0, deliveredRedemptions: 0 },
+      activity: { activeMembers: 1, averageSessionsPerMember: 0, attendanceSeries: expect.any(Array) },
+      weeklyGoal: { membersAtGoal: 0, streakRetention: { weeks4: 0, weeks8: 0, weeks12: 0 } },
+      marks: { issued: 0, redeemed: 0, circulating: 0, giftCostVnd: 0 },
+      retention: { renewalRate: 0, comebackMembers: 0 },
+      armory: { pendingRedemptions: 0, deliveredRedemptions: 0, totalStock: 0, outOfStockRewards: 0 },
     });
     expect(res.body.data.risks).toContainEqual(
       expect.objectContaining({ memberId, fullName: 'Rủi ro Dashboard' }),

@@ -55,6 +55,7 @@ class AdminArmoryReward {
     this.imageUrl,
     this.tierCode,
     required this.marksCost,
+    required this.costVnd,
     required this.stock,
     this.perMemberLimit,
     this.limitPeriod,
@@ -72,6 +73,7 @@ class AdminArmoryReward {
   final String? imageUrl;
   final String? tierCode;
   final int marksCost;
+  final int costVnd;
   final int stock;
   final int? perMemberLimit;
   final String? limitPeriod;
@@ -99,6 +101,7 @@ class CreateArmoryRewardInput {
     required this.sku,
     required this.name,
     required this.marksCost,
+    required this.costVnd,
     required this.stock,
     this.description,
     this.imageUrl,
@@ -115,6 +118,7 @@ class CreateArmoryRewardInput {
   final String sku;
   final String name;
   final int marksCost;
+  final int costVnd;
   final int stock;
   final String? description;
   final String? imageUrl;
@@ -133,6 +137,7 @@ class UpdateArmoryRewardInput extends CreateArmoryRewardInput {
     required super.sku,
     required super.name,
     required super.marksCost,
+    required super.costVnd,
     required super.stock,
     required this.reason,
     super.description,
