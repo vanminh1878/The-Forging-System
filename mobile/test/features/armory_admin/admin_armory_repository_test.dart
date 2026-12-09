@@ -34,6 +34,7 @@ void main() {
         sku: 'UNCHANGED-SKU',
         name: 'Găng tập',
         marksCost: 200,
+        costVnd: 45000,
         stock: 3,
         reason: 'Điều chỉnh tồn kho',
       ),
@@ -49,6 +50,8 @@ void main() {
     });
     expect(adapter.requests[1].path, '/admin/armory/rewards/reward-1');
     expect((adapter.requests[1].data as Map<String, dynamic>)['sku'], isNull);
+    expect(
+        (adapter.requests[1].data as Map<String, dynamic>)['costVnd'], 45000);
     expect((adapter.requests[1].data as Map<String, dynamic>)['reason'],
         'Điều chỉnh tồn kho');
   });

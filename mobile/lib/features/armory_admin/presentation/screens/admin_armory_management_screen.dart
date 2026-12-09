@@ -230,7 +230,7 @@ class _RewardListState extends ConsumerState<_RewardList> {
                         IconLabel(
                             icon: HvpIcons.coins,
                             label:
-                                '${reward.sku} · ${reward.marksCost} Marks · tồn ${reward.stock}'),
+                                '${reward.sku} · ${reward.marksCost} Marks · vốn ${reward.costVnd}đ · tồn ${reward.stock}'),
                       ])),
                   StatusChip(
                       label: reward.isActive ? 'Đang bán' : 'Ngừng bán',

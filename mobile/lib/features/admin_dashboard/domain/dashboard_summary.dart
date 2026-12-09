@@ -24,11 +24,13 @@ class DashboardActivity {
       required this.attendedMembers,
       required this.attendanceRate,
       required this.weeklyActiveRate,
+      required this.averageSessionsPerMember,
       required this.attendanceSeries});
   final int activeMembers;
   final int attendedMembers;
   final int attendanceRate;
   final int weeklyActiveRate;
+  final double averageSessionsPerMember;
   final List<DashboardAttendancePoint> attendanceSeries;
 }
 
@@ -40,9 +42,20 @@ class DashboardAttendancePoint {
 
 class DashboardWeeklyGoal {
   const DashboardWeeklyGoal(
-      {required this.membersAtGoal, required this.hitRate});
+      {required this.membersAtGoal,
+      required this.hitRate,
+      required this.streakRetention});
   final int membersAtGoal;
   final int hitRate;
+  final DashboardStreakRetention streakRetention;
+}
+
+class DashboardStreakRetention {
+  const DashboardStreakRetention(
+      {required this.weeks4, required this.weeks8, required this.weeks12});
+  final int weeks4;
+  final int weeks8;
+  final int weeks12;
 }
 
 class DashboardChallenges {
@@ -67,19 +80,23 @@ class DashboardMarks {
   const DashboardMarks(
       {required this.issued,
       required this.redeemed,
-      required this.circulating});
+      required this.circulating,
+      required this.giftCostVnd});
   final int issued;
   final int redeemed;
   final int circulating;
+  final int giftCostVnd;
 }
 
 class DashboardRetention {
   const DashboardRetention(
       {required this.renewalsCompleted,
       required this.renewalRequests,
+      required this.renewalRate,
       required this.comebackMembers});
   final int renewalsCompleted;
   final int renewalRequests;
+  final int renewalRate;
   final int comebackMembers;
 }
 
@@ -103,9 +120,13 @@ class DashboardArmory {
   const DashboardArmory(
       {required this.pendingRedemptions,
       required this.deliveredRedemptions,
+      required this.totalStock,
+      required this.outOfStockRewards,
       required this.history});
   final int pendingRedemptions;
   final int deliveredRedemptions;
+  final int totalStock;
+  final int outOfStockRewards;
   final List<DashboardRedemption> history;
 }
 

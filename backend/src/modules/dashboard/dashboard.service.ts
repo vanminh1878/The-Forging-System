@@ -38,11 +38,17 @@ export class DashboardService {
         attendedMembers: result.overview.attendedMembers,
         attendanceRate: percent(result.overview.attendedMembers, active),
         weeklyActiveRate: percent(result.overview.weeklyActiveMembers, active),
+        averageSessionsPerMember: active ? Number((result.overview.attendanceCount / active).toFixed(1)) : 0,
         attendanceSeries: result.attendanceSeries,
       },
       weeklyGoal: {
         membersAtGoal: result.overview.weeklyGoalMembers,
         hitRate: percent(result.overview.weeklyGoalMembers, active),
+        streakRetention: {
+          weeks4: percent(result.overview.streak4Members, active),
+          weeks8: percent(result.overview.streak8Members, active),
+          weeks12: percent(result.overview.streak12Members, active),
+        },
       },
       challenges: {
         completed: result.overview.challengeCompleted,
@@ -54,16 +60,20 @@ export class DashboardService {
         issued: result.overview.marksIssued,
         redeemed: result.overview.marksRedeemed,
         circulating: result.overview.marksCirculating,
+        giftCostVnd: result.overview.giftCostVnd,
       },
       retention: {
         renewalsCompleted: result.overview.renewalsCompleted,
         renewalRequests: result.overview.renewalRequests,
+        renewalRate: percent(result.overview.renewalsCompleted, result.overview.renewalRequests),
         comebackMembers: result.overview.comebacks,
       },
       risks: result.risks.map((r) => ({ ...r, reasons: this.riskReasons(r, now) })),
       armory: {
         pendingRedemptions: result.overview.pendingRedemptions,
         deliveredRedemptions: result.overview.deliveredRedemptions,
+        totalStock: result.overview.totalStock,
+        outOfStockRewards: result.overview.outOfStockRewards,
         history: result.redemptions,
       },
     };

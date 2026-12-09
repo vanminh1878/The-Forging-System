@@ -19,19 +19,28 @@ DashboardSummary _summary() => const DashboardSummary(
           attendedMembers: 18,
           attendanceRate: 75,
           weeklyActiveRate: 67,
+          averageSessionsPerMember: 1.5,
           attendanceSeries: <DashboardAttendancePoint>[
             DashboardAttendancePoint(day: '2026-12-01', count: 12),
             DashboardAttendancePoint(day: '2026-12-02', count: 18),
           ]),
-      weeklyGoal: DashboardWeeklyGoal(membersAtGoal: 12, hitRate: 50),
+      weeklyGoal: DashboardWeeklyGoal(
+          membersAtGoal: 12,
+          hitRate: 50,
+          streakRetention:
+              DashboardStreakRetention(weeks4: 30, weeks8: 20, weeks12: 10)),
       challenges: DashboardChallenges(
           completed: 6, participants: 10, completionRate: 60),
       rankDistribution: <DashboardRank>[
         DashboardRank(order: 1, name: 'Khởi đầu', count: 8)
       ],
-      marks: DashboardMarks(issued: 800, redeemed: 120, circulating: 680),
+      marks: DashboardMarks(
+          issued: 800, redeemed: 120, circulating: 680, giftCostVnd: 500000),
       retention: DashboardRetention(
-          renewalsCompleted: 4, renewalRequests: 6, comebackMembers: 2),
+          renewalsCompleted: 4,
+          renewalRequests: 6,
+          renewalRate: 67,
+          comebackMembers: 2),
       risks: <DashboardRisk>[
         DashboardRisk(
             memberId: 'member-1',
@@ -41,6 +50,8 @@ DashboardSummary _summary() => const DashboardSummary(
       armory: DashboardArmory(
           pendingRedemptions: 2,
           deliveredRedemptions: 5,
+          totalStock: 12,
+          outOfStockRewards: 1,
           history: <DashboardRedemption>[
             DashboardRedemption(
                 rewardName: 'Găng tập', status: 'DELIVERED', count: 3)
@@ -77,6 +88,7 @@ void main() {
                   'attendedMembers': 18,
                   'attendanceRate': 75,
                   'weeklyActiveRate': 67,
+                  'averageSessionsPerMember': 1.5,
                   'attendanceSeries': <Map<String, dynamic>>[
                     <String, dynamic>{
                       'day': '2026-12-01',
@@ -86,7 +98,12 @@ void main() {
                 },
                 'weeklyGoal': <String, dynamic>{
                   'membersAtGoal': 12,
-                  'hitRate': 50
+                  'hitRate': 50,
+                  'streakRetention': <String, dynamic>{
+                    'weeks4': 30,
+                    'weeks8': 20,
+                    'weeks12': 10,
+                  }
                 },
                 'challenges': <String, dynamic>{
                   'completed': 6,
@@ -103,17 +120,21 @@ void main() {
                 'marks': <String, dynamic>{
                   'issued': 800,
                   'redeemed': 120,
-                  'circulating': 680
+                  'circulating': 680,
+                  'giftCostVnd': 500000,
                 },
                 'retention': <String, dynamic>{
                   'renewalsCompleted': 4,
                   'renewalRequests': 6,
+                  'renewalRate': 67,
                   'comebackMembers': 2
                 },
                 'risks': <Map<String, dynamic>>[],
                 'armory': <String, dynamic>{
                   'pendingRedemptions': 2,
                   'deliveredRedemptions': 5,
+                  'totalStock': 12,
+                  'outOfStockRewards': 1,
                   'history': <Map<String, dynamic>>[]
                 },
               }));
@@ -122,6 +143,11 @@ void main() {
     final summary = await repo.summary(period: 'MONTH');
     await repo.remindRiskMember('member-1');
     expect(summary.activity.activeMembers, 24);
+    expect(summary.activity.averageSessionsPerMember, 1.5);
+    expect(summary.weeklyGoal.streakRetention.weeks8, 20);
+    expect(summary.marks.giftCostVnd, 500000);
+    expect(summary.retention.renewalRate, 67);
+    expect(summary.armory.totalStock, 12);
     expect(adapter.requests.map((r) => r.path),
         <String>['/admin/dashboard', '/admin/dashboard/risks/member-1/remind']);
   });

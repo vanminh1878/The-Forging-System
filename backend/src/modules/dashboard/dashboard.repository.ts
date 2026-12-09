@@ -23,30 +23,39 @@ export class DashboardRepository {
       sql.one<{
         activeMembers: number;
         attendedMembers: number;
+        attendanceCount: number;
         weeklyActiveMembers: number;
         challengeCompleted: number;
         challengeParticipants: number;
         weeklyGoalMembers: number;
+        streak4Members: number;
+        streak8Members: number;
+        streak12Members: number;
         marksIssued: number;
         marksRedeemed: number;
         marksCirculating: number;
+        giftCostVnd: number;
         renewalsCompleted: number;
         renewalRequests: number;
         comebacks: number;
         pendingRedemptions: number;
         deliveredRedemptions: number;
+        totalStock: number;
+        outOfStockRewards: number;
       }>(
         `WITH scoped_members AS (
            SELECT m.user_id FROM members m
             WHERE m.status='ACTIVE' AND m.duplicate_of_member_id IS NULL
               AND ($5::uuid IS NULL OR m.home_branch_id=$5)
-         ), scoped_attendance AS (
-           SELECT a.member_id,s.starts_at FROM attendances a JOIN sessions s ON s.id=a.session_id
-            WHERE a.attendance_status='CONFIRMED_PASS' AND s.starts_at >= $1 AND s.starts_at < $2
-              AND ($5::uuid IS NULL OR s.branch_id=$5)
-         ), scoped_weekly_attendance AS (
-           SELECT a.member_id FROM attendances a JOIN sessions s ON s.id=a.session_id
-            WHERE a.attendance_status='CONFIRMED_PASS' AND s.starts_at >= $3 AND s.starts_at < $4
+          ), scoped_attendance AS (
+            SELECT a.member_id,s.starts_at FROM attendances a JOIN sessions s ON s.id=a.session_id
+              JOIN scoped_members sm ON sm.user_id=a.member_id
+             WHERE a.attendance_status='CONFIRMED_PASS' AND s.starts_at >= $1 AND s.starts_at < $2
+               AND ($5::uuid IS NULL OR s.branch_id=$5)
+          ), scoped_weekly_attendance AS (
+            SELECT a.member_id FROM attendances a JOIN sessions s ON s.id=a.session_id
+              JOIN scoped_members sm ON sm.user_id=a.member_id
+             WHERE a.attendance_status='CONFIRMED_PASS' AND s.starts_at >= $3 AND s.starts_at < $4
               AND ($5::uuid IS NULL OR s.branch_id=$5)
          ), scoped_points AS (
            SELECT pt.* FROM point_transactions pt JOIN scoped_members sm ON sm.user_id=pt.member_id
@@ -54,21 +63,44 @@ export class DashboardRepository {
          )
          SELECT
            (SELECT count(*)::int FROM scoped_members) AS active_members,
-           (SELECT count(DISTINCT member_id)::int FROM scoped_attendance) AS attended_members,
+            (SELECT count(DISTINCT member_id)::int FROM scoped_attendance) AS attended_members,
+            (SELECT count(*)::int FROM scoped_attendance) AS attendance_count,
            (SELECT count(DISTINCT member_id)::int FROM scoped_weekly_attendance) AS weekly_active_members,
            (SELECT count(*)::int FROM challenge_participations p JOIN challenges c ON c.id=p.challenge_id
               WHERE p.status='REWARDED' AND p.completed_at >= $1 AND p.completed_at < $2) AS challenge_completed,
            (SELECT count(*)::int FROM challenge_participations p JOIN challenges c ON c.id=p.challenge_id
               WHERE p.joined_at >= $1 AND p.joined_at < $2) AS challenge_participants,
-           (SELECT count(*)::int FROM (SELECT member_id FROM scoped_weekly_attendance GROUP BY member_id HAVING count(*) >= 3) goals) AS weekly_goal_members,
+            (SELECT count(*)::int FROM (SELECT member_id FROM scoped_weekly_attendance GROUP BY member_id HAVING count(*) >= 3) goals) AS weekly_goal_members,
+            (SELECT count(*)::int FROM members m JOIN scoped_members sm ON sm.user_id=m.user_id WHERE m.current_streak_weeks >= 4) AS streak_4_members,
+            (SELECT count(*)::int FROM members m JOIN scoped_members sm ON sm.user_id=m.user_id WHERE m.current_streak_weeks >= 8) AS streak_8_members,
+            (SELECT count(*)::int FROM members m JOIN scoped_members sm ON sm.user_id=m.user_id WHERE m.current_streak_weeks >= 12) AS streak_12_members,
            (SELECT COALESCE(sum(marks_amount) FILTER (WHERE marks_amount > 0),0)::int FROM scoped_points) AS marks_issued,
            (SELECT COALESCE(-sum(marks_amount) FILTER (WHERE source='ARMORY_REDEEM'),0)::int FROM scoped_points) AS marks_redeemed,
-           (SELECT COALESCE(sum(m.marks_balance),0)::int FROM members m JOIN scoped_members sm ON sm.user_id=m.user_id) AS marks_circulating,
+            (SELECT COALESCE(sum(m.marks_balance),0)::int FROM members m JOIN scoped_members sm ON sm.user_id=m.user_id) AS marks_circulating,
+            (SELECT COALESCE(sum(rw.cost_vnd),0)::int FROM redemptions d JOIN rewards rw ON rw.id=d.reward_id WHERE d.status='DELIVERED' AND d.decided_at >= $1 AND d.decided_at < $2 AND ($5::uuid IS NULL OR d.pickup_branch_id=$5)) AS gift_cost_vnd,
            (SELECT count(*)::int FROM renewal_requests WHERE status='COMPLETED' AND handled_at >= $1 AND handled_at < $2) AS renewals_completed,
            (SELECT count(*)::int FROM renewal_requests WHERE created_at >= $1 AND created_at < $2) AS renewal_requests,
-           (SELECT count(DISTINCT member_id)::int FROM scoped_points WHERE source='COMEBACK') AS comebacks,
-           (SELECT count(*)::int FROM redemptions WHERE status IN ('PENDING_PICKUP','READY_PICKUP') AND requested_at >= $1 AND requested_at < $2 AND ($5::uuid IS NULL OR pickup_branch_id=$5)) AS pending_redemptions,
-           (SELECT count(*)::int FROM redemptions WHERE status='DELIVERED' AND decided_at >= $1 AND decided_at < $2 AND ($5::uuid IS NULL OR pickup_branch_id=$5)) AS delivered_redemptions`,
+            (SELECT count(DISTINCT returning.member_id)::int
+               FROM scoped_attendance returning
+              WHERE EXISTS (
+                SELECT 1 FROM attendances earlier
+                  JOIN sessions earlier_session ON earlier_session.id=earlier.session_id
+                 WHERE earlier.member_id=returning.member_id
+                   AND earlier.attendance_status='CONFIRMED_PASS'
+                   AND earlier_session.starts_at <= returning.starts_at - interval '14 days'
+              )
+                AND NOT EXISTS (
+                  SELECT 1 FROM attendances recent
+                    JOIN sessions recent_session ON recent_session.id=recent.session_id
+                   WHERE recent.member_id=returning.member_id
+                     AND recent.attendance_status='CONFIRMED_PASS'
+                     AND recent_session.starts_at > returning.starts_at - interval '14 days'
+                     AND recent_session.starts_at < returning.starts_at
+                )) AS comebacks,
+            (SELECT count(*)::int FROM redemptions WHERE status IN ('PENDING_PICKUP','READY_PICKUP') AND requested_at >= $1 AND requested_at < $2 AND ($5::uuid IS NULL OR pickup_branch_id=$5)) AS pending_redemptions,
+            (SELECT count(*)::int FROM redemptions WHERE status='DELIVERED' AND decided_at >= $1 AND decided_at < $2 AND ($5::uuid IS NULL OR pickup_branch_id=$5)) AS delivered_redemptions,
+            (SELECT COALESCE(sum(stock),0)::int FROM rewards WHERE is_active) AS total_stock,
+            (SELECT count(*)::int FROM rewards WHERE is_active AND stock=0) AS out_of_stock_rewards`,
         params,
       ),
       sql.many<{ rankOrder: number; rankName: string; memberCount: number }>(

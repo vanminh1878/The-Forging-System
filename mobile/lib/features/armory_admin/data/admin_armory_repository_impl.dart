@@ -99,6 +99,7 @@ class AdminArmoryRepositoryImpl implements AdminArmoryRepository {
             : input.imageUrl!.trim(),
         'tierCode': input.tierCode,
         'marksCost': input.marksCost,
+        'costVnd': input.costVnd,
         'stock': input.stock,
         'perMemberLimit': input.perMemberLimit,
         'limitPeriod': input.limitPeriod,
@@ -117,6 +118,7 @@ class AdminArmoryRepositoryImpl implements AdminArmoryRepository {
         imageUrl: strOrNull(json, 'imageUrl'),
         tierCode: strOrNull(json, 'tierCode'),
         marksCost: intOf(json, 'marksCost'),
+        costVnd: intOf(json, 'costVnd'),
         stock: intOf(json, 'stock'),
         perMemberLimit: json['perMemberLimit'] == null
             ? null

@@ -70,18 +70,29 @@ class _FakeAdminDashboardRepository implements AdminDashboardRepository {
             attendedMembers: 0,
             attendanceRate: 0,
             weeklyActiveRate: 0,
+            averageSessionsPerMember: 0,
             attendanceSeries: <DashboardAttendancePoint>[]),
-        weeklyGoal: DashboardWeeklyGoal(membersAtGoal: 0, hitRate: 0),
+        weeklyGoal: DashboardWeeklyGoal(
+            membersAtGoal: 0,
+            hitRate: 0,
+            streakRetention:
+                DashboardStreakRetention(weeks4: 0, weeks8: 0, weeks12: 0)),
         challenges: DashboardChallenges(
             completed: 0, participants: 0, completionRate: 0),
         rankDistribution: <DashboardRank>[],
-        marks: DashboardMarks(issued: 0, redeemed: 0, circulating: 0),
+        marks: DashboardMarks(
+            issued: 0, redeemed: 0, circulating: 0, giftCostVnd: 0),
         retention: DashboardRetention(
-            renewalsCompleted: 0, renewalRequests: 0, comebackMembers: 0),
+            renewalsCompleted: 0,
+            renewalRequests: 0,
+            renewalRate: 0,
+            comebackMembers: 0),
         risks: <DashboardRisk>[],
         armory: DashboardArmory(
             pendingRedemptions: 0,
             deliveredRedemptions: 0,
+            totalStock: 0,
+            outOfStockRewards: 0,
             history: <DashboardRedemption>[]),
       );
 }
