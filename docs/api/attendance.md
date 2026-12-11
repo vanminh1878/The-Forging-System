@@ -11,6 +11,9 @@ Danh sách buổi và học viên của Coach xem [`schedule.md`](schedule.md) (
 | Lịch sử xác nhận (ATT-07) | `GET /coach/attendance-history` | Coach |
 | Nhật ký tập luyện của học viên (ATT-08) | `GET /me/work-log` | Học viên |
 | Sửa ghi chú của Coach (ATT-08) | `PUT /coach/sessions/:sessionId/attendances/:memberId/note` | Coach của buổi |
+| Kết quả Academy / kiểm tra của một học viên (ATD-03) | `PUT /coach/sessions/:sessionId/attendances/:memberId/academy-result` | Coach của buổi |
+| Kết quả Academy / kiểm tra hàng loạt (ATD-03) | `POST /coach/sessions/:sessionId/academy-results/bulk` | Coach của buổi |
+| Hạn mức thái độ còn lại (ATD-04) | `GET /coach/attitude-quota` | Coach |
 
 ## Chấm một học viên
 
@@ -232,6 +235,73 @@ Thử thách đang mở, hoàn thành bằng điểm danh (`completionMethod: AT
 - **200:** `{ "data": { "attendanceId", "sessionId", "memberId", "coachNote" } }`.
 - Lỗi: 400 `VALIDATION_ERROR`; 401; 403; 404 `NOT_FOUND` / `MEMBER_NOT_IN_SESSION`; 422 `ATTENDANCE_NOT_REVIEWED`, `SESSION_NOT_STARTED`, `SESSION_CANCELLED`.
 
+## Kết quả Academy / kiểm tra (ATD-03)
+
+Buổi Academy (loại `ACADEMY`) và buổi kiểm tra (`is_exam`) không cộng điểm buổi khi Coach xác nhận Đạt (cảnh báo `ACADEMY_POINTS_PENDING`). Điểm đến từ **kết quả kiểm tra** do Coach ghi sau đó.
+
+| API | Đường dẫn | Ai gọi |
+|---|---|---|
+| Ghi kết quả một học viên | `PUT /coach/sessions/:sessionId/attendances/:memberId/academy-result` | Coach của buổi (`COACH`, `HEAD_COACH`) |
+| Ghi kết quả nhiều học viên | `POST /coach/sessions/:sessionId/academy-results/bulk` | Coach của buổi |
+
+```json
+{ "passed": true, "note": "Đòn chân tốt" }
+```
+
+| Field | Kiểu | Bắt buộc | Ghi chú |
+|---|---|---|---|
+| `passed` | boolean | có | `true` = Đạt, `false` = Không đạt |
+| `note` | string | không | Tối đa 500 ký tự, được trim. Bỏ qua field thì giữ ghi chú cũ, gửi `""` thì xoá. Lưu ở `attendances.academy_note` |
+
+Hàng loạt: `{ "results": [{ "memberId": "…", "passed": true, "note": "…" }, …] }`, 1–100 học viên, không trùng. Mỗi học viên một kết quả riêng. Phản hồi có `results[]` đúng thứ tự gửi (`outcome` là `RECORDED` hoặc `SKIPPED` kèm `error`) và `summary: { total, recorded, skipped }`. Học viên bị bỏ qua (`MEMBER_NOT_IN_SESSION`, `ACADEMY_NOT_CONFIRMED`, `ACADEMY_RESULT_FINAL`) không đổi gì, những người khác vẫn được lưu; lỗi khác (buổi không phải của mình, chưa bắt đầu, đã huỷ, không phải buổi Academy) làm cả lô thất bại.
+
+**200** (một học viên; bulk trả cùng dạng trong `results[].result`)
+
+```json
+{ "data": {
+  "attendanceId": "…", "sessionId": "…", "memberId": "…",
+  "academyResult": "PASS", "academyNote": "Đòn chân tốt",
+  "dpAwarded": 70, "marksAwarded": 25,
+  "academyDp": 70, "academyMarks": 25,
+  "warnings": []
+} }
+```
+
+- `dpAwarded`, `marksAwarded`: tổng của cả buổi (xác nhận, thái độ và Academy, sau trần tháng). `academyDp`, `academyMarks`: phần **lần gọi này** vừa cộng (0 khi gửi lặp hoặc Không đạt).
+- **Điều kiện:** buổi của chính Coach, đã bắt đầu, chưa huỷ, là buổi Academy hoặc buổi kiểm tra; học viên thuộc buổi và đã được xác nhận **Đạt** (`CONFIRMED_PASS`).
+- **Đạt:** cộng `points.academy_pass_dp` (70 DP) và `points.academy_pass_marks` (25 Marks) qua sổ cái, nguồn `ACADEMY`, khoá `academy:<attendanceId>`, chịu trần tháng. Không cộng thêm điểm đúng giờ hay hoàn thành vì mức này đã là tổng của buổi Academy. Học viên nhận thông báo `SESSION_COMPLETED` kèm số DP.
+- **Đạt là cuối cùng:** gửi lại Đạt trả 200, không cộng thêm (chỉ ghi chú mới được lưu); đổi Đạt thành Không đạt trả 409 `ACADEMY_RESULT_FINAL`, quản trị viên điều chỉnh điểm.
+- **Không đạt:** không cộng điểm, học viên nhận thông báo `ACADEMY_FAILED` (một lần). Không đạt **sửa được thành Đạt** (thi lại), lúc đó mới cộng điểm.
+- **Buổi bị giới hạn một buổi mỗi ngày:** nếu lần xác nhận không được tính (`DAILY_LIMIT_REACHED`) thì kết quả vẫn được ghi nhưng không cộng điểm, kèm cảnh báo `DAILY_LIMIT_REACHED`.
+- Mỗi thay đổi ghi audit `ACADEMY_RESULT_RECORDED` (trước/sau, lý do) và phát event nội bộ `ACADEMY_RESULT_RECORDED` đúng một lần cho mỗi thay đổi kết quả.
+- `GET /coach/sessions/:id/roster` trả `academyResult` (`PASS`, `FAIL` hoặc `null`) cho từng học viên.
+
+| HTTP | `code` | Khi nào |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | `passed` thiếu hoặc không phải boolean, ghi chú quá 500 ký tự, id không phải UUID, danh sách rỗng, quá 100 hoặc trùng |
+| 401 / 403 | `UNAUTHORIZED` / `FORBIDDEN` | Chưa đăng nhập / không phải Coach |
+| 404 | `NOT_FOUND` | Buổi không tồn tại hoặc của Coach khác |
+| 404 | `MEMBER_NOT_IN_SESSION` | Học viên không thuộc buổi |
+| 409 | `ACADEMY_RESULT_FINAL` | Đã Đạt, không đổi thành Không đạt |
+| 422 | `SESSION_NOT_ACADEMY` | Buổi thường |
+| 422 | `ACADEMY_NOT_CONFIRMED` | Học viên chưa được xác nhận Đạt (chưa chấm, vắng hoặc chưa đạt ngưỡng) |
+| 422 | `SESSION_NOT_STARTED` / `SESSION_CANCELLED` | Chưa đến giờ / buổi đã huỷ |
+
+## Hạn mức thái độ của Coach (ATD-04)
+
+`GET /coach/attitude-quota` (Coach): cho biết Coach còn bao nhiêu lượt trao điểm thái độ. Giới hạn lấy từ `points.coach_attitude_limit_per_day` (12) và `points.coach_attitude_limit_per_month` (120); ngày và tháng tính theo giờ Việt Nam.
+
+```json
+{ "data": {
+  "date": "2026-11-02",
+  "day": { "limit": 12, "used": 3, "remaining": 9 },
+  "month": { "limit": 120, "used": 50, "remaining": 70 }
+} }
+```
+
+- `used` đếm các lần Coach này đã trao thái độ (không tính của Coach khác). `remaining = max(0, limit - used)`: hạ giới hạn xuống thấp hơn số đã dùng thì `remaining` là 0.
+- Khi `day.remaining` hoặc `month.remaining` bằng 0, trao thái độ vẫn lưu đánh giá nhưng trả cảnh báo `COACH_ATTITUDE_LIMIT`.
+
 ## Màn hình trong app (ATT-09 → ATT-16)
 
 | Màn | Đường dẫn | Dùng API |
@@ -245,3 +315,14 @@ Thử thách đang mở, hoàn thành bằng điểm danh (`completionMethod: AT
 - Trước giờ bắt đầu và với buổi đã huỷ, app không cho đánh giá (máy chủ vẫn là nơi quyết định cuối cùng).
 - Học viên chưa check-in chỉ chọn được "Vắng mặt". Buổi đã Đạt chỉ sửa được ghi chú.
 - Chấm hàng loạt luôn hỏi xác nhận; học viên bị bỏ qua và cảnh báo được liệt kê sau khi lưu.
+
+### Buổi Academy / kiểm tra và hạn mức thái độ (ATD-04, ATD-05, ATD-08)
+
+Trên màn buổi tập của Coach (`/coach/sessions/:id?date=`), khi buổi là Academy hoặc buổi kiểm tra:
+
+- Mỗi học viên có nhãn kết quả: "Chờ kết quả kiểm tra" (đã Đạt buổi, chưa có kết quả), "Kiểm tra: Đạt", "Kiểm tra: Không đạt". Học viên vắng hoặc chưa đạt ngưỡng không có nhãn này.
+- Nút "Ghi kết quả kiểm tra" (hoặc "Sửa kết quả kiểm tra" khi đang Không đạt) mở form một học viên: chọn Đạt / Không đạt (bắt buộc) và ghi chú tối đa 500 ký tự. Dùng `PUT .../attendances/:memberId/academy-result`. Học viên đã Đạt không còn nút này.
+- Nút "Nhập kết quả cả buổi" mở danh sách các học viên còn ghi được kết quả; Coach chọn Đạt / Không đạt cho từng người rồi lưu (có hỏi xác nhận vì Đạt là cuối cùng). Dùng `POST .../academy-results/bulk`; học viên bị bỏ qua và cảnh báo được liệt kê sau khi lưu.
+- Trước giờ bắt đầu và với buổi đã huỷ, các nút này không hiện.
+
+Form đánh giá (một học viên và nhiều học viên) đọc `GET /coach/attitude-quota` và hiện "Còn X/Y lượt hôm nay · Z/W lượt tháng này". Hết lượt thì công tắc "Thưởng điểm thái độ" bị khoá kèm lời giải thích; đánh giá vẫn lưu được. Không đọc được hạn mức thì công tắc vẫn dùng bình thường và máy chủ quyết định.
