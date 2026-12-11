@@ -118,6 +118,7 @@ class _MemberReviewBody extends ConsumerWidget {
               submitting: state.submitting,
               error: state.error,
               canBePresent: member.hasCheckedIn,
+              quota: ref.watch(attitudeQuotaProvider).valueOrNull,
               initialPresent: member.status != SessionStatus.absent,
               initialPercent: member.completionPercent,
               initialNote: member.coachNote,

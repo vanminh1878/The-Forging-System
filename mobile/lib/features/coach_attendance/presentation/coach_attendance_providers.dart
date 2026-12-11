@@ -8,6 +8,7 @@ import '../../schedule/presentation/providers/schedule_providers.dart'
     show scheduleTodayProvider;
 import '../data/coach_attendance_api.dart';
 import '../data/coach_attendance_repository_impl.dart';
+import '../domain/academy.dart';
 import '../domain/coach_attendance_repository.dart';
 import '../domain/coach_session.dart';
 import '../domain/history.dart';
@@ -64,6 +65,16 @@ final rosterSelectionProvider = StateProvider.autoDispose
 final reviewSubmitProvider =
     NotifierProvider<SubmitNotifier, SubmitState>(SubmitNotifier.new);
 
+/// Progress and refusal of the Academy result being saved.
+final academySubmitProvider =
+    NotifierProvider<SubmitNotifier, SubmitState>(SubmitNotifier.new);
+
+/// What is left of my attitude grants today and this month.
+final attitudeQuotaProvider = FutureProvider.autoDispose<AttitudeQuota>((ref) {
+  ref.watch(currentUserIdProvider);
+  return ref.watch(coachAttendanceRepositoryProvider).attitudeQuota();
+});
+
 /// The current instant; tests pin it to open or close a session for review.
 final coachClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
@@ -103,6 +114,7 @@ void refreshAfterReview(WidgetRef ref, String sessionId) {
   ref.invalidate(coachDaySessionsProvider);
   ref.invalidate(coachWeekSessionsProvider);
   ref.invalidate(coachHistoryProvider);
+  ref.invalidate(attitudeQuotaProvider);
 }
 
 /// My sessions of one local day (date-only value).

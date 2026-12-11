@@ -2,6 +2,7 @@
 library;
 
 import '../../schedule/domain/schedule_models.dart' show SessionStatus;
+import 'academy.dart' show AcademyResult;
 
 class RosterMember {
   const RosterMember({
@@ -16,6 +17,7 @@ class RosterMember {
     this.completionPercent,
     this.dpAwarded = 0,
     this.coachNote,
+    this.academyResult,
   });
 
   final String memberId;
@@ -33,6 +35,9 @@ class RosterMember {
   final int? completionPercent;
   final int dpAwarded;
   final String? coachNote;
+
+  /// The recorded Academy / exam result, null while there is none.
+  final AcademyResult? academyResult;
 
   bool get hasCheckedIn => checkinAt != null;
 

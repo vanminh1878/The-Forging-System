@@ -1,5 +1,6 @@
 import '../../../core/utils/json_utils.dart';
 import '../../schedule/domain/schedule_dates.dart';
+import '../domain/academy.dart';
 import '../domain/coach_attendance_repository.dart';
 import '../domain/coach_session.dart';
 import '../domain/history.dart';
@@ -48,6 +49,24 @@ class CoachAttendanceRepositoryImpl implements CoachAttendanceRepository {
   Future<void> saveNote(String sessionId, String memberId, String note) async {
     await _api.saveNote(sessionId, memberId, note);
   }
+
+  @override
+  Future<AcademyOutcome> recordAcademyResult(
+          String sessionId, String memberId, AcademyInput input) async =>
+      academyOutcomeFromJson((await _api.academyResult(
+              sessionId, memberId, academyInputToJson(input)))
+          .dataMap);
+
+  @override
+  Future<AcademyBulkOutcome> recordAcademyResults(
+          String sessionId, List<AcademyEntry> entries) async =>
+      academyBulkFromJson(
+          (await _api.academyResults(sessionId, academyEntriesToJson(entries)))
+              .dataMap);
+
+  @override
+  Future<AttitudeQuota> attitudeQuota() async =>
+      attitudeQuotaFromJson((await _api.attitudeQuota()).dataMap);
 
   @override
   Future<HistoryPage> history(HistoryQuery query) async {

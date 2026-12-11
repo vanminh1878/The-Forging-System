@@ -9,7 +9,9 @@ import '../../../../core/widgets/icon_label.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../../schedule/domain/schedule_models.dart' show SessionStatus;
 import '../../../schedule/presentation/widgets/session_status_style.dart';
+import '../../domain/academy.dart';
 import '../../domain/roster_member.dart';
+import '../../../../core/widgets/hvp_button.dart';
 
 /// The status as the coach reads it: what the learner still waits for.
 class RosterStatusChip extends StatelessWidget {
@@ -29,15 +31,53 @@ class RosterStatusChip extends StatelessWidget {
       };
 }
 
+/// Where a learner stands on the Academy / exam result of the session.
+class AcademyResultChip extends StatelessWidget {
+  const AcademyResultChip({super.key, required this.member});
+
+  final RosterMember member;
+
+  @override
+  Widget build(BuildContext context) => switch (member.academyResult) {
+        AcademyResult.pass => const StatusChip(
+            label: 'Kiểm tra: Đạt',
+            tone: ChipTone.success,
+            icon: HvpIcons.trophy),
+        AcademyResult.fail => const StatusChip(
+            label: 'Kiểm tra: Không đạt',
+            tone: ChipTone.danger,
+            icon: HvpIcons.xCircle),
+        null => member.status == SessionStatus.confirmedPass
+            ? const StatusChip(
+                label: 'Chờ kết quả kiểm tra',
+                tone: ChipTone.warning,
+                icon: HvpIcons.hourglass)
+            : const SizedBox.shrink(),
+      };
+}
+
 /// One learner of a session: who, when they arrived and what was recorded.
 class RosterTile extends StatelessWidget {
-  const RosterTile({super.key, required this.member, this.onTap, this.leading});
+  const RosterTile({
+    super.key,
+    required this.member,
+    this.onTap,
+    this.leading,
+    this.showAcademy = false,
+    this.onAcademy,
+  });
 
   final RosterMember member;
   final VoidCallback? onTap;
 
   /// Shown before the avatar (the check box of the multi selection).
   final Widget? leading;
+
+  /// The session takes an Academy / exam result: show where the learner stands.
+  final bool showAcademy;
+
+  /// Opens the result form; null when no result can be recorded now.
+  final VoidCallback? onAcademy;
 
   @override
   Widget build(BuildContext context) {
@@ -92,6 +132,7 @@ class RosterTile extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
               RosterStatusChip(status: member.status),
+              if (showAcademy) AcademyResultChip(member: member),
               if (member.otherBranch)
                 const StatusChip(
                     label: 'Khác chi nhánh',
@@ -111,6 +152,17 @@ class RosterTile extends StatelessWidget {
           if (note != null) ...<Widget>[
             const SizedBox(height: 6),
             IconLabel(icon: HvpIcons.note, label: note, maxLines: 2),
+          ],
+          if (showAcademy && onAcademy != null) ...<Widget>[
+            const SizedBox(height: 8),
+            HvpButton.secondary(
+              label: member.academyResult == AcademyResult.fail
+                  ? 'Sửa kết quả kiểm tra'
+                  : 'Ghi kết quả kiểm tra',
+              icon: HvpIcons.trophy,
+              small: true,
+              onPressed: onAcademy,
+            ),
           ],
         ],
       ),

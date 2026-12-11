@@ -9,6 +9,7 @@ import '../../../../core/widgets/hvp_filter_chip.dart';
 import '../../../../core/widgets/hvp_text_field.dart';
 import '../../../../core/widgets/inline_banner.dart';
 import '../../../../core/widgets/status_chip.dart';
+import '../../domain/academy.dart';
 import '../../domain/review.dart';
 
 /// Attendance, completion, attitude and note: the form of one verdict, used
@@ -22,6 +23,7 @@ class ReviewForm extends StatefulWidget {
     this.error,
     this.canBePresent = true,
     this.attitudeAvailable = true,
+    this.quota,
     this.initialPresent = true,
     this.initialPercent,
     this.initialNote,
@@ -38,6 +40,9 @@ class ReviewForm extends StatefulWidget {
   /// False for a learner who has not checked in: only "absent" is possible.
   final bool canBePresent;
   final bool attitudeAvailable;
+
+  /// What is left of the coach's attitude grants; null while unknown.
+  final AttitudeQuota? quota;
   final bool initialPresent;
   final int? initialPercent;
   final String? initialNote;
@@ -61,6 +66,10 @@ class _ReviewFormState extends State<ReviewForm> {
   bool _attitude = false;
   bool _submitted = false;
 
+  /// A grant needs the switch on and a grant left.
+  bool get _canGrant => widget.quota?.canGrant ?? true;
+  bool get _grant => _attitude && _canGrant;
+
   @override
   void dispose() {
     _percent.dispose();
@@ -75,7 +84,7 @@ class _ReviewFormState extends State<ReviewForm> {
       _present && parsePercent(_percent.text) == null ? percentError : null;
 
   String? _reasonError() =>
-      _present && _attitude && _reason.text.trim().isEmpty ? reasonError : null;
+      _present && _grant && _reason.text.trim().isEmpty ? reasonError : null;
 
   void _submit() {
     setState(() => _submitted = true);
@@ -93,7 +102,7 @@ class _ReviewFormState extends State<ReviewForm> {
     widget.onSubmit(_present
         ? ReviewInput.present(
             completionPercent: parsePercent(_percent.text)!,
-            attitudeReason: _attitude ? _reason.text.trim() : null,
+            attitudeReason: _grant ? _reason.text.trim() : null,
             note: note,
           )
         : ReviewInput.absent(note: note));
@@ -161,10 +170,19 @@ class _ReviewFormState extends State<ReviewForm> {
                 title: Text('Thưởng điểm thái độ', style: t.bodyL),
                 subtitle: Text('Mỗi học viên một lần cho mỗi buổi.',
                     style: t.caption),
-                value: _attitude,
-                onChanged: (v) => setState(() => _attitude = v),
+                value: _grant,
+                onChanged:
+                    _canGrant ? (v) => setState(() => _attitude = v) : null,
               ),
-            if (widget.attitudeAvailable && _attitude) ...<Widget>[
+            if (widget.attitudeAvailable && widget.quota != null) ...<Widget>[
+              InlineBanner(
+                message:
+                    widget.quota!.exhaustedMessage ?? widget.quota!.summary,
+                tone: _canGrant ? ChipTone.info : ChipTone.warning,
+              ),
+              const SizedBox(height: 8),
+            ],
+            if (widget.attitudeAvailable && _grant) ...<Widget>[
               Wrap(
                 spacing: 8,
                 runSpacing: 4,

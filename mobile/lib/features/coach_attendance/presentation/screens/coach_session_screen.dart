@@ -7,13 +7,17 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/async_body.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/hvp_app_bar.dart';
+import '../../../../core/widgets/hvp_button.dart';
 import '../../../../core/widgets/hvp_filter_chip.dart';
 import '../../../../core/widgets/hvp_refresh.dart';
 import '../../../schedule/domain/schedule_dates.dart';
+import '../../domain/academy.dart';
 import '../../domain/coach_session.dart';
 import '../../domain/review.dart';
 import '../../domain/roster_member.dart';
 import '../coach_attendance_providers.dart';
+import '../widgets/academy_bulk_sheet.dart';
+import '../widgets/academy_result_sheet.dart';
 import '../widgets/bulk_review_sheet.dart';
 import '../widgets/member_review_sheet.dart';
 import '../widgets/roster_tile.dart';
@@ -51,6 +55,7 @@ class CoachSessionScreen extends ConsumerWidget {
       ReviewBlock.notStarted =>
         'Chỉ đánh giá được từ giờ bắt đầu buổi (${formatTime(session!.startsAt)}).',
     };
+    final academy = session != null && takesAcademyResult(session);
     final everyone = ref.watch(provider).valueOrNull ?? const <RosterMember>[];
     final picked = selected == null || block != null
         ? const <RosterMember>[]
@@ -86,6 +91,23 @@ class CoachSessionScreen extends ConsumerWidget {
               children: <Widget>[
                 SessionHeaderCard(session: session, members: members),
                 const SizedBox(height: 12),
+                if (academy &&
+                    block == null &&
+                    selected == null &&
+                    members.any(canRecordAcademy)) ...<Widget>[
+                  HvpButton.gold(
+                    label: 'Nhập kết quả cả buổi',
+                    icon: HvpIcons.list,
+                    expand: true,
+                    onPressed: () => recordAcademyResults(context, ref,
+                        sessionId: sessionId,
+                        members: members
+                            .where(canRecordAcademy)
+                            .take(academyBatchLimit)
+                            .toList(growable: false)),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Wrap(
                   spacing: 8,
                   runSpacing: 4,
@@ -136,6 +158,13 @@ class CoachSessionScreen extends ConsumerWidget {
                       child: selected == null || block != null
                           ? RosterTile(
                               member: member,
+                              showAcademy: academy,
+                              onAcademy: academy &&
+                                      block == null &&
+                                      canRecordAcademy(member)
+                                  ? () => recordAcademyResult(context, ref,
+                                      sessionId: sessionId, member: member)
+                                  : null,
                               onTap: block != null
                                   ? null
                                   : () => reviewMember(context, ref,
@@ -143,6 +172,7 @@ class CoachSessionScreen extends ConsumerWidget {
                             )
                           : RosterTile(
                               member: member,
+                              showAcademy: academy,
                               leading: Checkbox(
                                 value: selected.contains(member.memberId),
                                 semanticLabel: 'Chọn ${member.fullName}',
