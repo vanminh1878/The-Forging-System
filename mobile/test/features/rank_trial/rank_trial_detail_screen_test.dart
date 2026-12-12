@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hvp_forging/core/design/spotlight.dart';
 import 'package:hvp_forging/core/error/api_exception.dart';
 import 'package:hvp_forging/core/widgets/hvp_button.dart';
 import 'package:hvp_forging/features/rank_trial/domain/rank_trial.dart';
@@ -206,6 +207,46 @@ void main() {
         tester.getTopLeft(_fail).dy, greaterThan(tester.getTopLeft(_pass).dy));
     expect(tester.takeException(), isNull);
   });
+
+  for (final (width, name) in <(double, String)>[
+    (390, 'Trần Bình'),
+    (390, 'Nguyễn Văn An'),
+    (390, 'Lê Hoàng Phương Thảo'),
+    (320, 'Nguyễn Hoàng Phương Thảo Nguyên'),
+  ]) {
+    testWidgets('"$name" stands inside the light at $width', (tester) async {
+      await pumpRankTrials(
+          tester, FakeRankTrials(items: <RankTrial>[trial(memberName: name)]),
+          openTrialId: 't1');
+      tester.view.physicalSize = Size(width, 844);
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpAndSettle();
+      await _tap(tester, _pass);
+      await _confirm(tester, _pass);
+
+      final lamps = tester.getRect(find.byType(HvpSpotlight));
+      final sx = lamps.width / HvpSpotlight.designWidth;
+      final sy = lamps.height / HvpSpotlight.designHeight;
+      final oval = Rect.fromLTRB(
+        lamps.left + HvpSpotlight.pool.left * sx,
+        lamps.top + HvpSpotlight.pool.top * sy,
+        lamps.left + HvpSpotlight.pool.right * sx,
+        lamps.top + HvpSpotlight.pool.bottom * sy,
+      );
+      final text = find.byWidgetPredicate((widget) =>
+          widget is Text &&
+          widget.data?.replaceAll('\n', ' ') == name.toUpperCase());
+      for (final corner in <Offset>[
+        tester.getTopLeft(text),
+        tester.getBottomRight(text),
+      ]) {
+        final dx = (corner.dx - oval.center.dx) / (oval.width / 2);
+        final dy = (corner.dy - oval.center.dy) / (oval.height / 2);
+        expect(dx * dx + dy * dy, lessThanOrEqualTo(1.0));
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('a coach cannot decide an admin rank', (tester) async {
     final repo = FakeRankTrials(items: <RankTrial>[trial(), adminTrial]);
