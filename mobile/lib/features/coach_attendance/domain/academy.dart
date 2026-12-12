@@ -34,26 +34,7 @@ bool canRecordAcademy(RosterMember member) =>
     member.status == SessionStatus.confirmedPass &&
     member.academyResult != AcademyResult.pass;
 
-/// Why a learner cannot get a result, or null when they can.
-String? academyBlockReason(RosterMember member) {
-  if (member.academyResult == AcademyResult.pass) {
-    return 'Đã Đạt kiểm tra nên không đổi được. Liên hệ quản trị viên nếu cần điều chỉnh điểm.';
-  }
-  if (member.status != SessionStatus.confirmedPass) {
-    return 'Chỉ ghi được kết quả cho học viên đã được xác nhận Đạt ở buổi này.';
-  }
-  return null;
-}
-
-/// A result for one learner. [note] null keeps the stored note, an empty text clears it.
-class AcademyInput {
-  const AcademyInput({required this.passed, this.note});
-
-  final bool passed;
-  final String? note;
-}
-
-/// A result for one learner of a batch (ATD-08).
+/// A result for one learner (ATD-05, ATD-08). [note] null keeps the stored note.
 class AcademyEntry {
   const AcademyEntry({required this.memberId, required this.passed, this.note});
 

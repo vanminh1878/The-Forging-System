@@ -63,12 +63,7 @@ BulkOutcome bulkOutcomeFromJson(JsonMap j) => BulkOutcome(
       }).toList(growable: false),
     );
 
-/// Body of an Academy result; a null note is left out so the stored one stays.
-JsonMap academyInputToJson(AcademyInput input) => <String, dynamic>{
-      'passed': input.passed,
-      if (input.note != null) 'note': input.note,
-    };
-
+/// Body of a batch of results; a null note is left out so the stored one stays.
 JsonMap academyEntriesToJson(List<AcademyEntry> entries) => <String, dynamic>{
       'results': <Map<String, dynamic>>[
         for (final e in entries)

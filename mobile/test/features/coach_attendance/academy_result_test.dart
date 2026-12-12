@@ -1,21 +1,26 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hvp_forging/core/error/api_exception.dart';
+import 'package:hvp_forging/core/widgets/hvp_button.dart';
 import 'package:hvp_forging/features/auth/presentation/providers/auth_controller.dart';
 import 'package:hvp_forging/features/coach_attendance/domain/academy.dart';
 import 'package:hvp_forging/features/coach_attendance/domain/coach_session.dart';
 import 'package:hvp_forging/features/coach_attendance/domain/roster_member.dart';
 import 'package:hvp_forging/features/coach_attendance/presentation/coach_attendance_providers.dart';
 import 'package:hvp_forging/features/coach_attendance/presentation/screens/coach_session_screen.dart';
+import 'package:hvp_forging/features/coach_attendance/presentation/widgets/academy_results_view.dart';
 import 'package:hvp_forging/features/schedule/domain/schedule_models.dart';
 import 'package:hvp_forging/features/schedule/presentation/providers/schedule_providers.dart';
 
 import '../../helpers/test_harness.dart';
 import 'fixtures.dart';
 
+/// [tall] keeps every row built; the theme tests keep the phone height.
 Future<void> _pump(WidgetTester tester, FakeCoachAttendanceRepository repo,
-    {DateTime? now, ThemeMode theme = ThemeMode.dark}) async {
+    {DateTime? now, ThemeMode theme = ThemeMode.dark, bool tall = true}) async {
   await pumpHvp(
     tester,
     const CoachSessionScreen(sessionId: 's1', date: '2026-03-04'),
@@ -29,16 +34,19 @@ Future<void> _pump(WidgetTester tester, FakeCoachAttendanceRepository repo,
           () => now ?? DateTime.parse('2026-03-04T12:00:00Z')),
     ],
   );
+  if (tall) tester.view.physicalSize = const Size(390 * 3, 1600 * 3);
   await tester.pumpAndSettle();
 }
 
-/// An exam session with four learners in different states.
+/// An exam session: waiting, passed, failed and not yet reviewed.
 FakeCoachAttendanceRepository _examRepo({bool exam = true}) =>
     FakeCoachAttendanceRepository()
       ..onDay = ((_) async => <CoachSession>[sampleSession('s1', exam: exam)])
       ..onRoster = (_) async => <RosterMember>[
             sampleMember('1',
-                name: 'An Chờ Kết Quả', status: SessionStatus.confirmedPass),
+                name: 'An Chờ Kết Quả',
+                status: SessionStatus.confirmedPass,
+                percent: 90),
             sampleMember('2',
                 name: 'Bình Đã Đạt',
                 status: SessionStatus.confirmedPass,
@@ -58,190 +66,200 @@ Future<void> _tap(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
+Finder _row(String memberId) => find.byKey(ValueKey<String>(memberId));
+
+/// Taps Đạt or Không đạt on one learner's row.
+Future<void> _pick(WidgetTester tester, String memberId, String label) async {
+  await tester
+      .tap(find.descendant(of: _row(memberId), matching: find.text(label)));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openResults(WidgetTester tester) => _tap(tester, 'KẾT QUẢ');
+
 Finder _field(String label) => find.widgetWithText(TextFormField, label);
 
 void main() {
   for (final theme in <ThemeMode>[ThemeMode.dark, ThemeMode.light]) {
-    testWidgets('an exam session shows where each learner stands ($theme)',
+    testWidgets('an exam session has two tabs that fit a phone ($theme)',
         (tester) async {
-      await _pump(tester, _examRepo(), theme: theme);
-      expect(find.text('NHẬP KẾT QUẢ CẢ BUỔI'), findsOneWidget);
-      for (final text in <String>[
-        'CHỜ KẾT QUẢ KIỂM TRA',
-        'KIỂM TRA: ĐẠT',
-        'KIỂM TRA: KHÔNG ĐẠT',
-        // Only the learner waiting for a result and the one who may retake.
-        'GHI KẾT QUẢ KIỂM TRA',
-        'SỬA KẾT QUẢ KIỂM TRA',
-      ]) {
-        await tester.scrollUntilVisible(find.text(text), 200);
-        expect(find.text(text), findsOneWidget);
-      }
+      await _pump(tester, _examRepo(), theme: theme, tall: false);
+      expect(find.text('ĐIỂM DANH'), findsOneWidget);
+      expect(find.text('ĐẠT 90%'), findsOneWidget);
+      expect(find.text('Tất cả (4)'), findsOneWidget);
+      expect(find.text('Chưa đánh giá (1)'), findsOneWidget);
+      expect(find.textContaining('Đã đánh giá'), findsNothing);
+      await _openResults(tester);
+      expect(find.text('Đã có kết quả 2/3'), findsOneWidget);
+      expect(find.text('LƯU KẾT QUẢ'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
 
-  testWidgets('a regular session has no Academy controls', (tester) async {
+  testWidgets('a regular session is unchanged: no tabs, three filters',
+      (tester) async {
     await _pump(tester, _examRepo(exam: false));
-    expect(find.text('CHỜ KẾT QUẢ KIỂM TRA'), findsNothing);
-    expect(find.text('GHI KẾT QUẢ KIỂM TRA'), findsNothing);
-    expect(find.text('NHẬP KẾT QUẢ CẢ BUỔI'), findsNothing);
+    expect(find.text('KẾT QUẢ'), findsNothing);
+    expect(find.text('Đã đánh giá (3)'), findsOneWidget);
+    expect(find.textContaining('THE UNKNOWN'), findsWidgets);
   });
 
-  testWidgets('nothing is offered before the session starts', (tester) async {
+  testWidgets('before the session starts there is nothing to save',
+      (tester) async {
     await _pump(tester, _examRepo(),
         now: DateTime.parse('2026-03-04T11:29:59Z'));
-    expect(find.text('GHI KẾT QUẢ KIỂM TRA'), findsNothing);
-    expect(find.text('NHẬP KẾT QUẢ CẢ BUỔI'), findsNothing);
+    await _openResults(tester);
+    expect(find.textContaining('Chỉ đánh giá được từ giờ'), findsOneWidget);
+    expect(find.text('Không đạt'), findsNothing);
+    expect(find.text('LƯU KẾT QUẢ'), findsNothing);
   });
 
-  testWidgets('no batch button when nobody can get a result', (tester) async {
+  testWidgets('with nobody passed it points to the attendance tab',
+      (tester) async {
     final repo = FakeCoachAttendanceRepository()
       ..onDay = ((_) async => <CoachSession>[sampleSession('s1', exam: true)])
-      ..onRoster = (_) async => <RosterMember>[
-            sampleMember('1',
-                status: SessionStatus.confirmedPass,
-                academy: AcademyResult.pass),
-            sampleMember('2'),
-          ];
+      ..onRoster =
+          (_) async => <RosterMember>[sampleMember('1', name: 'An Chờ')];
     await _pump(tester, repo);
-    expect(find.text('NHẬP KẾT QUẢ CẢ BUỔI'), findsNothing);
+    await _openResults(tester);
+    expect(find.text('CHƯA CÓ AI ĐỂ GHI KẾT QUẢ'), findsOneWidget);
+    expect(find.text('LƯU KẾT QUẢ'), findsNothing);
+    await _tap(tester, 'SANG ĐIỂM DANH');
+    expect(find.text('An Chờ'), findsOneWidget);
   });
 
-  group('one learner (ATD-05)', () {
-    testWidgets('needs a choice, then sends the result and the trimmed note',
+  group('results tab (ATD-05, ATD-08)', () {
+    testWidgets('a passed learner is locked, the others can be picked',
+        (tester) async {
+      await _pump(tester, _examRepo());
+      await _openResults(tester);
+      expect(find.descendant(of: _row('2'), matching: find.text('Không đạt')),
+          findsNothing);
+      expect(find.descendant(of: _row('2'), matching: find.text('ĐẠT')),
+          findsOneWidget);
+      expect(_row('4'), findsNothing);
+      expect(
+          find.text(
+              '1 học viên chưa được đánh giá Đạt nên chưa có trong danh sách.'),
+          findsOneWidget);
+    });
+
+    testWidgets('saves one pick after a confirmation and says the points',
         (tester) async {
       final repo = _examRepo();
       await _pump(tester, repo);
-      await _tap(tester, 'GHI KẾT QUẢ KIỂM TRA');
-      expect(find.text('KẾT QUẢ KIỂM TRA'), findsOneWidget);
-
-      await _tap(tester, 'LƯU KẾT QUẢ');
-      expect(find.text('Vui lòng chọn Đạt hoặc Không đạt.'), findsOneWidget);
-      expect(repo.academyCalls, isEmpty);
-
-      await _tap(tester, 'Đạt');
-      await tester.enterText(_field('Ghi chú của Coach'), '  Đòn chân tốt  ');
-      await _tap(tester, 'LƯU KẾT QUẢ');
-
-      final (sessionId, memberId, input) = repo.academyCalls.single;
-      expect((sessionId, memberId), ('s1', '1'));
-      expect(input.passed, isTrue);
-      expect(input.note, 'Đòn chân tốt');
+      await _openResults(tester);
+      await _pick(tester, '1', 'Đạt');
+      await _tap(tester, 'LƯU KẾT QUẢ (1)');
+      expect(find.text('LƯU KẾT QUẢ?'), findsOneWidget);
+      await _tap(tester, 'XÁC NHẬN');
+      final (sessionId, entries) = repo.academyBulkCalls.single;
+      expect(sessionId, 's1');
+      expect(entries.map((e) => (e.memberId, e.passed, e.note)),
+          <(String, bool, String?)>[('1', true, null)]);
       expect(find.text('Đã ghi Đạt: +70 DP, +25 Marks'), findsOneWidget);
-      expect(find.text('KẾT QUẢ KIỂM TRA'), findsNothing);
+      expect(find.text('LƯU KẾT QUẢ'), findsOneWidget);
       expect(repo.rosterCalls, 2);
     });
 
-    testWidgets('a note left empty is not sent, so the stored one stays',
+    testWidgets('saves several picks at once, with a retake', (tester) async {
+      final repo = _examRepo();
+      await _pump(tester, repo);
+      await _openResults(tester);
+      await _pick(tester, '1', 'Không đạt');
+      await _pick(tester, '3', 'Đạt');
+      await _tap(tester, 'LƯU KẾT QUẢ (2)');
+      await _tap(tester, 'XÁC NHẬN');
+      expect(repo.academyBulkCalls.single.$2.map((e) => (e.memberId, e.passed)),
+          <(String, bool)>[('1', false), ('3', true)]);
+      expect(find.text('Đã ghi 2 kết quả: 1 đạt, 1 không đạt'), findsOneWidget);
+    });
+
+    testWidgets('picking again takes it back; saving nothing is explained',
         (tester) async {
       final repo = _examRepo();
       await _pump(tester, repo);
-      await _tap(tester, 'GHI KẾT QUẢ KIỂM TRA');
-      await _tap(tester, 'Không đạt');
+      await _openResults(tester);
+      await _pick(tester, '1', 'Đạt');
+      await _pick(tester, '1', 'Đạt');
       await _tap(tester, 'LƯU KẾT QUẢ');
-      expect(repo.academyCalls.single.$3.passed, isFalse);
-      expect(repo.academyCalls.single.$3.note, isNull);
-      expect(find.text('Đã ghi kết quả Không đạt'), findsOneWidget);
+      expect(find.text('Chọn Đạt hoặc Không đạt cho ít nhất một học viên.'),
+          findsOneWidget);
+      expect(find.text('LƯU KẾT QUẢ?'), findsNothing);
+      expect(repo.academyBulkCalls, isEmpty);
     });
 
-    testWidgets('a learner who failed can be corrected', (tester) async {
+    testWidgets('a note is offered after a pick, trimmed and counted',
+        (tester) async {
       final repo = _examRepo();
       await _pump(tester, repo);
-      await tester.scrollUntilVisible(find.text('SỬA KẾT QUẢ KIỂM TRA'), 200);
-      await _tap(tester, 'SỬA KẾT QUẢ KIỂM TRA');
-      // The earlier result is already picked.
-      await _tap(tester, 'LƯU KẾT QUẢ');
-      expect(repo.academyCalls.single.$2, '3');
-      expect(repo.academyCalls.single.$3.passed, isFalse);
+      await _openResults(tester);
+      expect(find.text('THÊM GHI CHÚ'), findsNothing);
+      await _pick(tester, '1', 'Đạt');
+      await _tap(tester, 'THÊM GHI CHÚ');
+      await tester.enterText(_field('Ghi chú của Coach'), '  Đòn chân tốt  ');
+      await tester.pumpAndSettle();
+      expect(find.text('16/500 ký tự'), findsOneWidget);
+      await _tap(tester, 'LƯU KẾT QUẢ (1)');
+      await _tap(tester, 'XÁC NHẬN');
+      expect(repo.academyBulkCalls.single.$2.single.note, 'Đòn chân tốt');
     });
 
-    testWidgets('a refusal stays in the sheet with what was typed',
+    testWidgets('picks and notes survive a visit to the other tab',
         (tester) async {
-      final repo = _examRepo()
-        ..onAcademy = (_, __) async => throw const ApiException(
-            code: 'ACADEMY_NOT_CONFIRMED',
-            message: 'Học viên chưa được xác nhận Đạt',
-            statusCode: 422);
-      await _pump(tester, repo);
-      await _tap(tester, 'GHI KẾT QUẢ KIỂM TRA');
-      await _tap(tester, 'Đạt');
+      await _pump(tester, _examRepo());
+      await _openResults(tester);
+      await _pick(tester, '1', 'Đạt');
+      await _tap(tester, 'THÊM GHI CHÚ');
       await tester.enterText(_field('Ghi chú của Coach'), 'Giữ lại');
-      await _tap(tester, 'LƯU KẾT QUẢ');
-      expect(find.text('Học viên chưa được xác nhận Đạt'), findsOneWidget);
-      expect(find.text('KẾT QUẢ KIỂM TRA'), findsOneWidget);
+      await tester.pumpAndSettle();
+      await _tap(tester, 'ĐIỂM DANH');
+      expect(find.byType(AcademyResultsView), findsNothing);
+      await _openResults(tester);
+      expect(find.text('LƯU KẾT QUẢ (1)'), findsOneWidget);
       expect(find.text('Giữ lại'), findsOneWidget);
     });
 
-    testWidgets('a warning is read in a sheet, not lost in a toast',
-        (tester) async {
+    testWidgets('a refusal keeps the picks and says why', (tester) async {
       final repo = _examRepo()
-        ..onAcademy = (id, input) async => AcademyOutcome(
-              memberId: id,
-              result: AcademyResult.pass,
-              warnings: const <String>['Hôm nay đã có buổi được tính.'],
-            );
+        ..onAcademyMany = (_) async => throw const ApiException(
+            code: 'SESSION_CANCELLED',
+            message: 'Buổi tập đã bị huỷ',
+            statusCode: 422);
       await _pump(tester, repo);
-      await _tap(tester, 'GHI KẾT QUẢ KIỂM TRA');
-      await _tap(tester, 'Đạt');
-      await _tap(tester, 'LƯU KẾT QUẢ');
-      expect(find.text('Hôm nay đã có buổi được tính.'), findsOneWidget);
-      expect(find.text('ĐÃ GHI KẾT QUẢ ĐẠT'), findsOneWidget);
-    });
-  });
-
-  group('the whole session (ATD-08)', () {
-    Future<void> openBatch(WidgetTester tester) =>
-        _tap(tester, 'NHẬP KẾT QUẢ CẢ BUỔI');
-
-    testWidgets('lists those who can get a result and sends the picks',
-        (tester) async {
-      final repo = _examRepo();
-      await _pump(tester, repo);
-      await openBatch(tester);
-      expect(find.text('KẾT QUẢ CẢ BUỔI'), findsOneWidget);
-      // The learner waiting and the one who failed; not the passed or unchecked.
-      expect(find.text('An Chờ Kết Quả'), findsWidgets);
-      expect(find.text('Chi Thi Lại'), findsWidgets);
-
-      await _tap(tester, 'LƯU KẾT QUẢ (0)');
-      expect(
-          find.text('Chọn kết quả cho ít nhất một học viên.'), findsOneWidget);
-      expect(repo.academyBulkCalls, isEmpty);
-
-      // First learner of the sheet passes, the second fails.
-      await tester.tap(find.text('Đạt').first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Không đạt').last);
-      await tester.pumpAndSettle();
-      await _tap(tester, 'LƯU KẾT QUẢ (2)');
-      expect(find.text('LƯU KẾT QUẢ?'), findsOneWidget);
-      await _tap(tester, 'XÁC NHẬN');
-
-      final (sessionId, entries) = repo.academyBulkCalls.single;
-      expect(sessionId, 's1');
-      expect(entries.map((e) => (e.memberId, e.passed)),
-          <(String, bool)>[('1', true), ('3', false)]);
-      expect(find.text('Đã ghi kết quả 2/2 học viên (1 đạt, 1 không đạt)'),
-          findsOneWidget);
-      expect(repo.rosterCalls, 2);
-    });
-
-    testWidgets('a learner who is not picked is not sent', (tester) async {
-      final repo = _examRepo();
-      await _pump(tester, repo);
-      await openBatch(tester);
-      await tester.tap(find.text('Đạt').first);
-      await tester.pumpAndSettle();
+      await _openResults(tester);
+      await _pick(tester, '1', 'Đạt');
       await _tap(tester, 'LƯU KẾT QUẢ (1)');
       await _tap(tester, 'XÁC NHẬN');
-      expect(repo.academyBulkCalls.single.$2.map((e) => e.memberId),
-          <String>['1']);
+      expect(find.text('Buổi tập đã bị huỷ'), findsOneWidget);
+      expect(find.text('LƯU KẾT QUẢ (1)'), findsOneWidget);
+    });
+
+    testWidgets('the button waits while saving', (tester) async {
+      final pending = Completer<AcademyBulkOutcome>();
+      final repo = _examRepo()..onAcademyMany = (_) => pending.future;
+      await _pump(tester, repo);
+      await _openResults(tester);
+      await _pick(tester, '1', 'Đạt');
+      await _tap(tester, 'LƯU KẾT QUẢ (1)');
+      await tester.tap(find.text('XÁC NHẬN'));
+      // The spinner never settles: pump the sheet's way out by hand.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final save = tester
+          .widgetList<HvpButton>(find.byType(HvpButton))
+          .singleWhere((button) => button.loading);
+      expect(save.label, 'Đang xử lý…');
+      expect(save.onPressed, isNull);
+      expect(find.text('LƯU KẾT QUẢ?'), findsNothing);
+      expect(repo.academyBulkCalls, hasLength(1));
+      pending.complete(const AcademyBulkOutcome(<AcademyBulkItem>[]));
+      await tester.pumpAndSettle();
     });
 
     testWidgets('names who was skipped and why', (tester) async {
       final repo = _examRepo()
-        ..onAcademyMany = (entries) async =>
+        ..onAcademyMany = (_) async =>
             const AcademyBulkOutcome(<AcademyBulkItem>[
               AcademyBulkItem(
                 memberId: '1',
@@ -251,31 +269,13 @@ void main() {
               AcademyBulkItem(memberId: '3', error: 'Học viên đã Đạt kiểm tra'),
             ]);
       await _pump(tester, repo);
-      await openBatch(tester);
-      await tester.tap(find.text('Đạt').first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Đạt').last);
-      await tester.pumpAndSettle();
+      await _openResults(tester);
+      await _pick(tester, '1', 'Đạt');
+      await _pick(tester, '3', 'Đạt');
       await _tap(tester, 'LƯU KẾT QUẢ (2)');
       await _tap(tester, 'XÁC NHẬN');
-      expect(find.text('Chi Thi Lại'), findsWidgets);
+      expect(find.text('ĐÃ GHI 1/2 KẾT QUẢ'), findsOneWidget);
       expect(find.text('Bỏ qua: Học viên đã Đạt kiểm tra'), findsOneWidget);
-    });
-
-    testWidgets('a refusal keeps the picks in the sheet', (tester) async {
-      final repo = _examRepo()
-        ..onAcademyMany = (_) async => throw const ApiException(
-            code: 'SESSION_CANCELLED',
-            message: 'Buổi tập đã bị huỷ',
-            statusCode: 422);
-      await _pump(tester, repo);
-      await openBatch(tester);
-      await tester.tap(find.text('Đạt').first);
-      await tester.pumpAndSettle();
-      await _tap(tester, 'LƯU KẾT QUẢ (1)');
-      await _tap(tester, 'XÁC NHẬN');
-      expect(find.text('Buổi tập đã bị huỷ'), findsOneWidget);
-      expect(find.text('LƯU KẾT QUẢ (1)'), findsOneWidget);
     });
   });
 

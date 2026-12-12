@@ -318,11 +318,17 @@ Hàng loạt: `{ "results": [{ "memberId": "…", "passed": true, "note": "…" 
 
 ### Buổi Academy / kiểm tra và hạn mức thái độ (ATD-04, ATD-05, ATD-08)
 
-Trên màn buổi tập của Coach (`/coach/sessions/:id?date=`), khi buổi là Academy hoặc buổi kiểm tra:
+Buổi Academy hoặc buổi kiểm tra trên màn Coach (`/coach/sessions/:id?date=`) chia hai tab; buổi thường không đổi.
 
-- Mỗi học viên có nhãn kết quả: "Chờ kết quả kiểm tra" (đã Đạt buổi, chưa có kết quả), "Kiểm tra: Đạt", "Kiểm tra: Không đạt". Học viên vắng hoặc chưa đạt ngưỡng không có nhãn này.
-- Nút "Ghi kết quả kiểm tra" (hoặc "Sửa kết quả kiểm tra" khi đang Không đạt) mở form một học viên: chọn Đạt / Không đạt (bắt buộc) và ghi chú tối đa 500 ký tự. Dùng `PUT .../attendances/:memberId/academy-result`. Học viên đã Đạt không còn nút này.
-- Nút "Nhập kết quả cả buổi" mở danh sách các học viên còn ghi được kết quả; Coach chọn Đạt / Không đạt cho từng người rồi lưu (có hỏi xác nhận vì Đạt là cuối cùng). Dùng `POST .../academy-results/bulk`; học viên bị bỏ qua và cảnh báo được liệt kê sau khi lưu.
-- Trước giờ bắt đầu và với buổi đã huỷ, các nút này không hiện.
+**Tab "Điểm danh"**: thẻ đầu buổi, hai bộ lọc "Tất cả" / "Chưa đánh giá", nút "Chọn nhiều" và mỗi học viên một dòng gọn (tên, giờ check-in, một trạng thái). Chạm vào dòng để đánh giá.
+
+**Tab "Kết quả"**: chỉ liệt kê học viên đã được xác nhận Đạt.
+
+- Mỗi người có hai ô "Đạt" / "Không đạt"; chạm lại ô vừa chọn để bỏ chọn. Người đã Không đạt được chọn sẵn kết quả cũ, chọn "Đạt" khi thi lại đạt. Người đã Đạt bị khoá.
+- Chọn xong mới hiện "Thêm ghi chú" (tối đa 500 ký tự). Để trống thì ghi chú cũ được giữ.
+- Một nút "Lưu kết quả (n)", có hỏi xác nhận vì Đạt là cuối cùng, dùng `POST .../academy-results/bulk` cho một hay nhiều người. Lỗi giữ nguyên lựa chọn; học viên bị bỏ qua và cảnh báo được liệt kê sau khi lưu. Lựa chọn chưa lưu vẫn còn khi đổi tab.
+- Trước giờ bắt đầu và với buổi đã huỷ, tab chỉ hiện lý do và kết quả đã ghi.
+
+App không gọi `PUT .../academy-result` (một học viên); endpoint vẫn dùng được.
 
 Form đánh giá (một học viên và nhiều học viên) đọc `GET /coach/attitude-quota` và hiện "Còn X/Y lượt hôm nay · Z/W lượt tháng này". Hết lượt thì công tắc "Thưởng điểm thái độ" bị khoá kèm lời giải thích; đánh giá vẫn lưu được. Không đọc được hạn mức thì công tắc vẫn dùng bình thường và máy chủ quyết định.

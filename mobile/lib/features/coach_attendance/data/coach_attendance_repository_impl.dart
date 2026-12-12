@@ -51,13 +51,6 @@ class CoachAttendanceRepositoryImpl implements CoachAttendanceRepository {
   }
 
   @override
-  Future<AcademyOutcome> recordAcademyResult(
-          String sessionId, String memberId, AcademyInput input) async =>
-      academyOutcomeFromJson((await _api.academyResult(
-              sessionId, memberId, academyInputToJson(input)))
-          .dataMap);
-
-  @override
   Future<AcademyBulkOutcome> recordAcademyResults(
           String sessionId, List<AcademyEntry> entries) async =>
       academyBulkFromJson(

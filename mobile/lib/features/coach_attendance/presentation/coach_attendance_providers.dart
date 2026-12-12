@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/error/api_exception.dart';
+import '../../../core/error/error_mapper.dart';
 import '../../../core/network/network_providers.dart';
 import '../../../core/state/submit_notifier.dart';
 import '../../auth/presentation/providers/auth_controller.dart';
@@ -65,9 +67,85 @@ final rosterSelectionProvider = StateProvider.autoDispose
 final reviewSubmitProvider =
     NotifierProvider<SubmitNotifier, SubmitState>(SubmitNotifier.new);
 
-/// Progress and refusal of the Academy result being saved.
-final academySubmitProvider =
-    NotifierProvider<SubmitNotifier, SubmitState>(SubmitNotifier.new);
+/// A result picked on screen and not saved yet.
+class AcademyDraft {
+  const AcademyDraft({required this.passed, this.note = ''});
+
+  final bool passed;
+  final String note;
+}
+
+/// The results tab of one session: what was picked, and the save in progress.
+class AcademyForm {
+  const AcademyForm({
+    this.drafts = const <String, AcademyDraft>{},
+    this.submitting = false,
+    this.error,
+  });
+
+  final Map<String, AcademyDraft> drafts;
+  final bool submitting;
+  final String? error;
+}
+
+/// Kept while the app runs, so switching tabs or leaving the screen does not
+/// lose what the coach has picked.
+class AcademyFormNotifier extends FamilyNotifier<AcademyForm, String> {
+  @override
+  AcademyForm build(String arg) {
+    ref.watch(currentUserIdProvider);
+    return const AcademyForm();
+  }
+
+  /// Picks a result; picking the same one again takes it back.
+  void pick(String memberId, bool passed) {
+    final drafts = <String, AcademyDraft>{...state.drafts};
+    final current = drafts[memberId];
+    if (current?.passed == passed) {
+      drafts.remove(memberId);
+    } else {
+      drafts[memberId] =
+          AcademyDraft(passed: passed, note: current?.note ?? '');
+    }
+    state = AcademyForm(drafts: drafts, submitting: state.submitting);
+  }
+
+  void note(String memberId, String note) {
+    final current = state.drafts[memberId];
+    if (current == null) return;
+    state = AcademyForm(
+      drafts: <String, AcademyDraft>{
+        ...state.drafts,
+        memberId: AcademyDraft(passed: current.passed, note: note),
+      },
+      submitting: state.submitting,
+      error: state.error,
+    );
+  }
+
+  /// Saves [entries]. Null when refused: the picks stay and [AcademyForm.error]
+  /// says why.
+  Future<AcademyBulkOutcome?> save(List<AcademyEntry> entries) async {
+    if (state.submitting) return null;
+    state = AcademyForm(drafts: state.drafts, submitting: true);
+    try {
+      final outcome = await ref
+          .read(coachAttendanceRepositoryProvider)
+          .recordAcademyResults(arg, entries);
+      state = const AcademyForm();
+      return outcome;
+    } on ApiException catch (e) {
+      state = AcademyForm(drafts: state.drafts, error: e.message);
+    } catch (e) {
+      state = AcademyForm(drafts: state.drafts, error: errorMessage(e));
+    }
+    return null;
+  }
+}
+
+final academyFormProvider =
+    NotifierProvider.family<AcademyFormNotifier, AcademyForm, String>(
+        AcademyFormNotifier.new);
 
 /// What is left of my attitude grants today and this month.
 final attitudeQuotaProvider = FutureProvider.autoDispose<AttitudeQuota>((ref) {

@@ -7,17 +7,16 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/async_body.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/hvp_app_bar.dart';
-import '../../../../core/widgets/hvp_button.dart';
 import '../../../../core/widgets/hvp_filter_chip.dart';
 import '../../../../core/widgets/hvp_refresh.dart';
+import '../../../../core/widgets/hvp_sub_nav.dart';
 import '../../../schedule/domain/schedule_dates.dart';
 import '../../domain/academy.dart';
 import '../../domain/coach_session.dart';
 import '../../domain/review.dart';
 import '../../domain/roster_member.dart';
 import '../coach_attendance_providers.dart';
-import '../widgets/academy_bulk_sheet.dart';
-import '../widgets/academy_result_sheet.dart';
+import '../widgets/academy_results_view.dart';
 import '../widgets/bulk_review_sheet.dart';
 import '../widgets/member_review_sheet.dart';
 import '../widgets/roster_tile.dart';
@@ -65,7 +64,8 @@ class CoachSessionScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: const HvpAppBar(title: 'Buổi tập', titleIcon: HvpIcons.glove),
-      bottomNavigationBar: selected == null || block != null
+      // With tabs the bar belongs to the attendance tab, not to the screen.
+      bottomNavigationBar: academy || selected == null || block != null
           ? null
           : SelectionActionBar(
               count: picked.length,
@@ -83,7 +83,8 @@ class CoachSessionScreen extends ConsumerWidget {
           final allWaitingPicked = waiting.isNotEmpty &&
               selected != null &&
               selected.containsAll(waiting);
-          return HvpRefresh(
+          final filters = academy ? _attendanceFilters : RosterFilter.values;
+          final roster = HvpRefresh(
             onRefresh: () => ref.refresh(provider.future),
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -91,28 +92,11 @@ class CoachSessionScreen extends ConsumerWidget {
               children: <Widget>[
                 SessionHeaderCard(session: session, members: members),
                 const SizedBox(height: 12),
-                if (academy &&
-                    block == null &&
-                    selected == null &&
-                    members.any(canRecordAcademy)) ...<Widget>[
-                  HvpButton.gold(
-                    label: 'Nhập kết quả cả buổi',
-                    icon: HvpIcons.list,
-                    expand: true,
-                    onPressed: () => recordAcademyResults(context, ref,
-                        sessionId: sessionId,
-                        members: members
-                            .where(canRecordAcademy)
-                            .take(academyBatchLimit)
-                            .toList(growable: false)),
-                  ),
-                  const SizedBox(height: 12),
-                ],
                 Wrap(
                   spacing: 8,
                   runSpacing: 4,
                   children: <Widget>[
-                    for (final f in RosterFilter.values)
+                    for (final f in filters)
                       HvpFilterChip(
                         label: '${f.label} (${f.apply(members).length})',
                         icon: _icon(f),
@@ -155,42 +139,83 @@ class CoachSessionScreen extends ConsumerWidget {
                   for (final member in shown)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
-                      child: selected == null || block != null
-                          ? RosterTile(
-                              member: member,
-                              showAcademy: academy,
-                              onAcademy: academy &&
-                                      block == null &&
-                                      canRecordAcademy(member)
-                                  ? () => recordAcademyResult(context, ref,
-                                      sessionId: sessionId, member: member)
-                                  : null,
-                              onTap: block != null
-                                  ? null
-                                  : () => reviewMember(context, ref,
-                                      sessionId: sessionId, member: member),
-                            )
-                          : RosterTile(
-                              member: member,
-                              showAcademy: academy,
-                              leading: Checkbox(
-                                value: selected.contains(member.memberId),
-                                semanticLabel: 'Chọn ${member.fullName}',
-                                onChanged: member.canReview
-                                    ? (_) => _toggle(ref, member.memberId)
-                                    : null,
-                              ),
-                              onTap: member.canReview
-                                  ? () => _toggle(ref, member.memberId)
-                                  : null,
-                            ),
+                      child: _tile(context, ref,
+                          member: member,
+                          compact: academy,
+                          selected: block != null ? null : selected,
+                          blocked: block != null),
                     ),
               ],
             ),
           );
+          if (!academy) return roster;
+          return HvpSubTabs(
+            items: const <HvpSubNavItem>[
+              HvpSubNavItem(label: 'Điểm danh', icon: HvpIcons.checks),
+              HvpSubNavItem(label: 'Kết quả', icon: HvpIcons.trophy),
+            ],
+            children: <Widget>[
+              Column(
+                children: <Widget>[
+                  Expanded(child: roster),
+                  if (selected != null && block == null)
+                    SelectionActionBar(
+                      count: picked.length,
+                      onReview: () => _reviewSelected(context, ref, picked),
+                    ),
+                ],
+              ),
+              Builder(
+                builder: (tabContext) => AcademyResultsView(
+                  sessionId: sessionId,
+                  session: session,
+                  members: members,
+                  blockedReason: blockedReason,
+                  onRefresh: () => ref.refresh(provider.future),
+                  onShowAttendance: () =>
+                      DefaultTabController.of(tabContext).animateTo(0),
+                  onSaved: (outcome) {
+                    if (!context.mounted) return;
+                    refreshAfterReview(ref, sessionId);
+                    showAcademyOutcome(context, outcome, members);
+                  },
+                ),
+              ),
+            ],
+          );
         },
       ),
     );
+  }
+
+  /// One learner; [selected] is null when not picking several.
+  Widget _tile(
+    BuildContext context,
+    WidgetRef ref, {
+    required RosterMember member,
+    required bool compact,
+    required Set<String>? selected,
+    required bool blocked,
+  }) {
+    final VoidCallback? onTap;
+    Widget? leading;
+    if (selected == null) {
+      onTap = blocked
+          ? null
+          : () =>
+              reviewMember(context, ref, sessionId: sessionId, member: member);
+    } else {
+      onTap = member.canReview ? () => _toggle(ref, member.memberId) : null;
+      leading = Checkbox(
+        value: selected.contains(member.memberId),
+        semanticLabel: 'Chọn ${member.fullName}',
+        onChanged:
+            member.canReview ? (_) => _toggle(ref, member.memberId) : null,
+      );
+    }
+    return compact
+        ? CompactRosterTile(member: member, onTap: onTap, leading: leading)
+        : RosterTile(member: member, onTap: onTap, leading: leading);
   }
 
   void _toggle(WidgetRef ref, String memberId) {
@@ -209,6 +234,12 @@ class CoachSessionScreen extends ConsumerWidget {
     refreshAfterReview(ref, sessionId);
     await showBulkResult(context, outcome, members);
   }
+
+  /// The attendance tab of an exam session keeps the two filters that matter.
+  static const List<RosterFilter> _attendanceFilters = <RosterFilter>[
+    RosterFilter.all,
+    RosterFilter.pending,
+  ];
 
   static IconData _icon(RosterFilter filter) => switch (filter) {
         RosterFilter.all => HvpIcons.users,

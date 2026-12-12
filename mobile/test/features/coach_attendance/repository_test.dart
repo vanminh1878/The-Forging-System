@@ -134,46 +134,6 @@ void main() {
     expect(result.map(canRecordAcademy), <bool>[false, true, true]);
   });
 
-  test('recordAcademyResult puts the verdict and maps the outcome', () async {
-    final (repo, adapter) = _repo((_) => okEnvelope(<String, dynamic>{
-          'memberId': 'm1',
-          'academyResult': 'PASS',
-          'academyNote': 'Tốt',
-          'dpAwarded': 75,
-          'marksAwarded': 30,
-          'academyDp': 70,
-          'academyMarks': 25,
-          'warnings': <Object>[
-            <String, dynamic>{
-              'code': 'DAILY_LIMIT_REACHED',
-              'message': 'Hết lượt'
-            },
-          ],
-        }));
-    final out = await repo.recordAcademyResult(
-        's1', 'm1', const AcademyInput(passed: true, note: 'Tốt'));
-    final request = adapter.requests.single;
-    expect(request.method, 'PUT');
-    expect(request.path, '/coach/sessions/s1/attendances/m1/academy-result');
-    expect(request.data, <String, dynamic>{'passed': true, 'note': 'Tốt'});
-    expect(out.result, AcademyResult.pass);
-    expect((out.dpAwarded, out.marksAwarded), (75, 30));
-    expect((out.academyDp, out.academyMarks), (70, 25));
-    expect(out.warnings, <String>['Hết lượt']);
-  });
-
-  test('recordAcademyResult leaves an untouched note out', () async {
-    final (repo, adapter) = _repo((_) => okEnvelope(<String, dynamic>{
-          'memberId': 'm1',
-          'academyResult': 'FAIL',
-        }));
-    final out = await repo.recordAcademyResult(
-        's1', 'm1', const AcademyInput(passed: false));
-    expect(adapter.requests.single.data, <String, dynamic>{'passed': false});
-    expect(out.result, AcademyResult.fail);
-    expect(out.academyDp, 0);
-  });
-
   test('recordAcademyResults posts one result per learner', () async {
     final (repo, adapter) = _repo((_) => okEnvelope(<String, dynamic>{
           'sessionId': 's1',
@@ -183,7 +143,9 @@ void main() {
               'outcome': 'RECORDED',
               'result': <String, dynamic>{
                 'memberId': 'm1',
-                'academyResult': 'PASS'
+                'academyResult': 'PASS',
+                'academyDp': 70,
+                'academyMarks': 25,
               },
             },
             <String, dynamic>{
@@ -222,30 +184,9 @@ void main() {
     });
     expect((out.recorded, out.skipped, out.passed, out.failed), (2, 1, 1, 1));
     expect(out.items.last.error, 'Chưa xác nhận Đạt');
+    final first = out.items.first.outcome!;
+    expect((first.academyDp, first.academyMarks), (70, 25));
     expect(out.needsAttention, isTrue);
-  });
-
-  test('a final pass and an unconfirmed learner are refused with a reason', () {
-    expect(
-        academyBlockReason(
-            sampleMember('a', status: SessionStatus.confirmedPass)),
-        isNull);
-    expect(
-        academyBlockReason(sampleMember('a',
-            status: SessionStatus.confirmedPass, academy: AcademyResult.fail)),
-        isNull);
-    expect(
-        academyBlockReason(sampleMember('a',
-            status: SessionStatus.confirmedPass, academy: AcademyResult.pass)),
-        contains('Đã Đạt'));
-    for (final status in <SessionStatus>[
-      SessionStatus.awaitingCoach,
-      SessionStatus.confirmedFail,
-      SessionStatus.absent,
-    ]) {
-      expect(academyBlockReason(sampleMember('a', status: status)),
-          contains('đã được xác nhận Đạt'));
-    }
   });
 
   test('takesAcademyResult covers Academy and exam sessions only', () {

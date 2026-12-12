@@ -101,26 +101,6 @@ class FakeCoachAttendanceRepository implements CoachAttendanceRepository {
         marksAwarded: 5);
   }
 
-  Future<AcademyOutcome> Function(String memberId, AcademyInput input)?
-      onAcademy;
-  final List<(String, String, AcademyInput)> academyCalls =
-      <(String, String, AcademyInput)>[];
-
-  @override
-  Future<AcademyOutcome> recordAcademyResult(
-      String sessionId, String memberId, AcademyInput input) async {
-    academyCalls.add((sessionId, memberId, input));
-    if (onAcademy != null) return onAcademy!(memberId, input);
-    return AcademyOutcome(
-      memberId: memberId,
-      result: input.passed ? AcademyResult.pass : AcademyResult.fail,
-      dpAwarded: input.passed ? 70 : 0,
-      marksAwarded: input.passed ? 25 : 0,
-      academyDp: input.passed ? 70 : 0,
-      academyMarks: input.passed ? 25 : 0,
-    );
-  }
-
   Future<AcademyBulkOutcome> Function(List<AcademyEntry> entries)?
       onAcademyMany;
   final List<(String, List<AcademyEntry>)> academyBulkCalls =
@@ -136,8 +116,11 @@ class FakeCoachAttendanceRepository implements CoachAttendanceRepository {
         AcademyBulkItem(
           memberId: e.memberId,
           outcome: AcademyOutcome(
-              memberId: e.memberId,
-              result: e.passed ? AcademyResult.pass : AcademyResult.fail),
+            memberId: e.memberId,
+            result: e.passed ? AcademyResult.pass : AcademyResult.fail,
+            academyDp: e.passed ? 70 : 0,
+            academyMarks: e.passed ? 25 : 0,
+          ),
         ),
     ]);
   }

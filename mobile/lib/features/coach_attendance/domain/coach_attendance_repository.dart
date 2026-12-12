@@ -28,13 +28,8 @@ abstract class CoachAttendanceRepository {
   /// empty text clears the note.
   Future<void> saveNote(String sessionId, String memberId, String note);
 
-  /// `PUT .../attendances/:memberId/academy-result`: PASS or FAIL of one learner
-  /// of an Academy / exam session.
-  Future<AcademyOutcome> recordAcademyResult(
-      String sessionId, String memberId, AcademyInput input);
-
-  /// `POST /coach/sessions/:id/academy-results/bulk`: a result per learner (at
-  /// most 100); those who cannot get one come back as skipped.
+  /// `POST /coach/sessions/:id/academy-results/bulk`: a result for each of one
+  /// or more learners (at most 100); those who cannot get one come back as skipped.
   Future<AcademyBulkOutcome> recordAcademyResults(
       String sessionId, List<AcademyEntry> entries);
 
