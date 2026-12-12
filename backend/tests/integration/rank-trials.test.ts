@@ -17,7 +17,7 @@ describe('rank trial queue', () => {
   let headCoach: string;
   let admin: string;
   let memberToken: string;
-  /** Open trial ids by approver role, newest first. */
+  /** Open trial ids by approver role, longest waiting first. */
   const open: Record<'COACH' | 'HEAD_COACH' | 'ADMIN', string[]> = { COACH: [], HEAD_COACH: [], ADMIN: [] };
   let decided: string;
 
@@ -53,29 +53,29 @@ describe('rank trial queue', () => {
     headCoach = await staffToken('HEAD_COACH');
     admin = await staffToken('ADMIN');
 
-    open.COACH.push(await insertTrial('COACH', '2026-03-03T00:00:00Z'));
-    open.COACH.push(await insertTrial('COACH', '2026-03-02T00:00:00Z'));
-    open.COACH.push(await insertTrial('COACH', '2026-03-01T00:00:00Z'));
-    open.HEAD_COACH.push(await insertTrial('HEAD_COACH', '2026-02-01T00:00:00Z'));
-    open.ADMIN.push(await insertTrial('ADMIN', '2026-01-02T00:00:00Z'));
     open.ADMIN.push(await insertTrial('ADMIN', '2026-01-01T00:00:00Z'));
+    open.ADMIN.push(await insertTrial('ADMIN', '2026-01-02T00:00:00Z'));
+    open.HEAD_COACH.push(await insertTrial('HEAD_COACH', '2026-02-01T00:00:00Z'));
+    open.COACH.push(await insertTrial('COACH', '2026-03-01T00:00:00Z'));
+    open.COACH.push(await insertTrial('COACH', '2026-03-02T00:00:00Z'));
+    open.COACH.push(await insertTrial('COACH', '2026-03-03T00:00:00Z'));
     decided = await insertTrial('COACH', '2025-12-01T00:00:00Z', 'FAILED');
   });
 
-  it('pages the open queue newest first and reports the totals', async () => {
+  it('pages the open queue longest waiting first and reports the totals', async () => {
     const first = await list(admin, '?limit=4');
     expect(first.status).toBe(200);
     expect(first.body.meta).toEqual({ page: 1, limit: 4, total: 6, totalPages: 2 });
-    expect(ids(first.body)).toEqual([...open.COACH, ...open.HEAD_COACH]);
+    expect(ids(first.body)).toEqual([...open.ADMIN, ...open.HEAD_COACH, open.COACH[0]]);
     expect(first.body.data[0]).toMatchObject({
-      memberName: 'Học viên 2026-03-03T00:00:00Z',
-      targetRankOrder: 6,
-      approverRole: 'COACH',
+      memberName: 'Học viên 2026-01-01T00:00:00Z',
+      targetRankOrder: 7,
+      approverRole: 'ADMIN',
       eligibilitySnapshot: { dp: 15000, monthsIn: 12.5, rank: 'The Fighter' },
     });
 
     const second = await list(admin, '?limit=4&page=2');
-    expect(ids(second.body)).toEqual(open.ADMIN);
+    expect(ids(second.body)).toEqual(open.COACH.slice(1));
   });
 
   it('defaults to page 1 of 20 and returns an empty page past the end', async () => {
@@ -118,7 +118,7 @@ describe('rank trial queue', () => {
 
   it('shows each role only the ranks it may see', async () => {
     expect(ids((await list(coach)).body)).toEqual(open.COACH);
-    expect(ids((await list(headCoach)).body)).toEqual([...open.COACH, ...open.HEAD_COACH]);
+    expect(ids((await list(headCoach)).body)).toEqual([...open.HEAD_COACH, ...open.COACH]);
 
     const asked = await list(coach, '?approverRole=ADMIN');
     expect(asked.body.data).toEqual([]);

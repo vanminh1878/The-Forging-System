@@ -257,11 +257,17 @@ export class RankRepository {
     );
   }
 
-  listTrials(filter: TrialFilter, limit: number, offset = 0): Promise<RankTrialRow[]> {
+  listTrials(
+    filter: TrialFilter,
+    limit: number,
+    offset = 0,
+    order: 'newest' | 'oldest' = 'newest',
+  ): Promise<RankTrialRow[]> {
+    const direction = order === 'oldest' ? 'ASC' : 'DESC';
     return sql.many<RankTrialRow>(
       `${TRIAL_VIEW}
         WHERE ${TRIAL_FILTER}
-        ORDER BY t.requested_at DESC, t.id DESC LIMIT $4 OFFSET $5`,
+        ORDER BY t.requested_at ${direction}, t.id ${direction} LIMIT $4 OFFSET $5`,
       [...trialFilterParams(filter), limit, offset],
     );
   }

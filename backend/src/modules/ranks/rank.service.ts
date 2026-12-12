@@ -410,7 +410,10 @@ export class RankService implements RankPort {
     return this.repo.listTrials(filter, limit);
   }
 
-  /** One page of the examiner queue, limited to the ranks the viewer's roles may see. */
+  /**
+   * One page of the examiner queue, limited to the ranks the viewer's roles may see.
+   * Whoever has waited longest comes first.
+   */
   async trialQueue(input: {
     status?: string[];
     approverRole?: RankTrialRow['approverRole'];
@@ -423,7 +426,7 @@ export class RankService implements RankPort {
       status: input.status,
       approverRoles: input.approverRole ? visible.filter((r) => r === input.approverRole) : visible,
     };
-    const items = await this.repo.listTrials(filter, input.limit, input.offset);
+    const items = await this.repo.listTrials(filter, input.limit, input.offset, 'oldest');
     return { items, total: await this.repo.countTrials(filter) };
   }
 
