@@ -1,3 +1,4 @@
+import 'academy.dart';
 import 'coach_session.dart';
 import 'history.dart';
 import 'review.dart';
@@ -26,6 +27,14 @@ abstract class CoachAttendanceRepository {
   /// `PUT .../attendances/:memberId/note`: works on a passed session too; an
   /// empty text clears the note.
   Future<void> saveNote(String sessionId, String memberId, String note);
+
+  /// `POST /coach/sessions/:id/academy-results/bulk`: a result for each of one
+  /// or more learners (at most 100); those who cannot get one come back as skipped.
+  Future<AcademyBulkOutcome> recordAcademyResults(
+      String sessionId, List<AcademyEntry> entries);
+
+  /// `GET /coach/attitude-quota`: what is left of my attitude grants.
+  Future<AttitudeQuota> attitudeQuota();
 
   /// `GET /coach/attendance-history`: the reviews I recorded, newest first.
   Future<HistoryPage> history(HistoryQuery query);

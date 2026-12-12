@@ -2,6 +2,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/utils/json_utils.dart';
 import '../../schedule/domain/schedule_models.dart'
     show SessionStatus, SessionType;
+import '../domain/academy.dart';
 import '../domain/coach_session.dart';
 import '../domain/history.dart';
 import '../domain/review.dart';
@@ -22,6 +23,7 @@ RosterMember rosterMemberFromJson(JsonMap j) => RosterMember(
           j['completionPercent'] == null ? null : intOf(j, 'completionPercent'),
       dpAwarded: intOf(j, 'dpAwarded'),
       coachNote: strOrNull(j, 'coachNote'),
+      academyResult: AcademyResult.parse(strOrNull(j, 'academyResult')),
     );
 
 /// Body of a verdict; absent fields are left out, not sent as null.
@@ -59,6 +61,60 @@ BulkOutcome bulkOutcomeFromJson(JsonMap j) => BulkOutcome(
           error: strOrNull(asMap(item['error']), 'message'),
         );
       }).toList(growable: false),
+    );
+
+/// Body of a batch of results; a null note is left out so the stored one stays.
+JsonMap academyEntriesToJson(List<AcademyEntry> entries) => <String, dynamic>{
+      'results': <Map<String, dynamic>>[
+        for (final e in entries)
+          <String, dynamic>{
+            'memberId': e.memberId,
+            'passed': e.passed,
+            if (e.note != null) 'note': e.note,
+          },
+      ],
+    };
+
+List<String> _warnings(JsonMap j) => asList(j['warnings'])
+    .map((w) => str(asMap(w), 'message'))
+    .where((m) => m.isNotEmpty)
+    .toList(growable: false);
+
+AcademyOutcome academyOutcomeFromJson(JsonMap j) => AcademyOutcome(
+      memberId: str(j, 'memberId'),
+      result: AcademyResult.parse(strOrNull(j, 'academyResult')) ??
+          AcademyResult.fail,
+      note: strOrNull(j, 'academyNote'),
+      dpAwarded: intOf(j, 'dpAwarded'),
+      marksAwarded: intOf(j, 'marksAwarded'),
+      academyDp: intOf(j, 'academyDp'),
+      academyMarks: intOf(j, 'academyMarks'),
+      warnings: _warnings(j),
+    );
+
+AcademyBulkOutcome academyBulkFromJson(JsonMap j) => AcademyBulkOutcome(
+      asList(j['results']).map((x) {
+        final item = asMap(x);
+        final result = item['result'];
+        return AcademyBulkItem(
+          memberId: str(item, 'memberId'),
+          outcome:
+              result == null ? null : academyOutcomeFromJson(asMap(result)),
+          error: strOrNull(asMap(item['error']), 'message'),
+        );
+      }).toList(growable: false),
+    );
+
+QuotaPart _quotaPart(JsonMap j) => QuotaPart(
+      limit: intOf(j, 'limit'),
+      used: intOf(j, 'used'),
+      remaining: intOf(j, 'remaining'),
+    );
+
+AttitudeQuota attitudeQuotaFromJson(JsonMap j) => AttitudeQuota(
+      date: str(j, 'date'),
+      day: _quotaPart(asMap(j['day'])),
+      month: _quotaPart(asMap(j['month'])),
     );
 
 HistoryEntry historyEntryFromJson(JsonMap j) {

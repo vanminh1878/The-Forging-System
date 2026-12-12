@@ -66,6 +66,7 @@ class _BulkReviewBody extends ConsumerWidget {
         submitLabel: 'Lưu đánh giá',
         submitting: state.submitting,
         error: state.error,
+        quota: ref.watch(attitudeQuotaProvider).valueOrNull,
         hint: missing == 0
             ? null
             : '$missing học viên chưa check-in sẽ bị bỏ qua nếu chọn Có mặt.',

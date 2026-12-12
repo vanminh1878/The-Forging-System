@@ -9,12 +9,16 @@ import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/hvp_app_bar.dart';
 import '../../../../core/widgets/hvp_filter_chip.dart';
 import '../../../../core/widgets/hvp_refresh.dart';
+import '../../../../core/widgets/hvp_sub_nav.dart';
 import '../../../schedule/domain/schedule_dates.dart';
+import '../../domain/academy.dart';
 import '../../domain/coach_session.dart';
 import '../../domain/review.dart';
 import '../../domain/roster_member.dart';
 import '../coach_attendance_providers.dart';
+import '../widgets/academy_results_view.dart';
 import '../widgets/bulk_review_sheet.dart';
+import '../widgets/exam_widgets.dart';
 import '../widgets/member_review_sheet.dart';
 import '../widgets/roster_tile.dart';
 import '../widgets/selection_bar.dart';
@@ -51,6 +55,7 @@ class CoachSessionScreen extends ConsumerWidget {
       ReviewBlock.notStarted =>
         'Chỉ đánh giá được từ giờ bắt đầu buổi (${formatTime(session!.startsAt)}).',
     };
+    final academy = session != null && takesAcademyResult(session);
     final everyone = ref.watch(provider).valueOrNull ?? const <RosterMember>[];
     final picked = selected == null || block != null
         ? const <RosterMember>[]
@@ -60,7 +65,8 @@ class CoachSessionScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: const HvpAppBar(title: 'Buổi tập', titleIcon: HvpIcons.glove),
-      bottomNavigationBar: selected == null || block != null
+      // With tabs the bar belongs to the attendance tab, not to the screen.
+      bottomNavigationBar: academy || selected == null || block != null
           ? null
           : SelectionActionBar(
               count: picked.length,
@@ -78,29 +84,48 @@ class CoachSessionScreen extends ConsumerWidget {
           final allWaitingPicked = waiting.isNotEmpty &&
               selected != null &&
               selected.containsAll(waiting);
-          return HvpRefresh(
+          final filters = academy ? _attendanceFilters : RosterFilter.values;
+          final roster = HvpRefresh(
             onRefresh: () => ref.refresh(provider.future),
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: HvpLayout.tabPagePadding,
               children: <Widget>[
-                SessionHeaderCard(session: session, members: members),
+                if (academy)
+                  ExamHeader(session: session, members: members)
+                else
+                  SessionHeaderCard(session: session, members: members),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
                   runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: <Widget>[
-                    for (final f in RosterFilter.values)
+                    for (final f in filters)
                       HvpFilterChip(
-                        label: '${f.label} (${f.apply(members).length})',
+                        label: academy
+                            ? '${f == RosterFilter.pending ? 'Chờ' : f.label} ${f.apply(members).length}'
+                            : '${f.label} (${f.apply(members).length})',
                         icon: _icon(f),
                         selected: f == filter,
                         onSelected: () => select.state = f,
                       ),
+                    // Exam sessions keep the button on the filter row.
+                    if (academy && selected == null && blockedReason == null)
+                      TextButton.icon(
+                        onPressed: members.any((m) => m.canReview)
+                            ? () => selection.state = <String>{}
+                            : null,
+                        icon: const Icon(HvpIcons.boxOn, size: 18),
+                        label: const Text('Chọn nhiều'),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 8),
-                if (members.isNotEmpty) ...<Widget>[
+                if (members.isNotEmpty &&
+                    (!academy ||
+                        selected != null ||
+                        blockedReason != null)) ...<Widget>[
                   SelectionToolbar(
                     selecting: selected != null,
                     allPendingSelected: allWaitingPicked,
@@ -133,34 +158,86 @@ class CoachSessionScreen extends ConsumerWidget {
                   for (final member in shown)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
-                      child: selected == null || block != null
-                          ? RosterTile(
-                              member: member,
-                              onTap: block != null
-                                  ? null
-                                  : () => reviewMember(context, ref,
-                                      sessionId: sessionId, member: member),
-                            )
-                          : RosterTile(
-                              member: member,
-                              leading: Checkbox(
-                                value: selected.contains(member.memberId),
-                                semanticLabel: 'Chọn ${member.fullName}',
-                                onChanged: member.canReview
-                                    ? (_) => _toggle(ref, member.memberId)
-                                    : null,
-                              ),
-                              onTap: member.canReview
-                                  ? () => _toggle(ref, member.memberId)
-                                  : null,
-                            ),
+                      child: _tile(context, ref,
+                          member: member,
+                          compact: academy,
+                          selected: block != null ? null : selected,
+                          blocked: block != null),
                     ),
               ],
             ),
           );
+          if (!academy) return roster;
+          return HvpSubTabs(
+            items: const <HvpSubNavItem>[
+              HvpSubNavItem(label: 'Điểm danh', icon: HvpIcons.checks),
+              HvpSubNavItem(label: 'Kết quả', icon: HvpIcons.trophy),
+            ],
+            children: <Widget>[
+              Column(
+                children: <Widget>[
+                  Expanded(child: roster),
+                  if (selected != null && block == null)
+                    SelectionActionBar(
+                      count: picked.length,
+                      onReview: () => _reviewSelected(context, ref, picked),
+                    ),
+                ],
+              ),
+              Builder(
+                builder: (tabContext) => AcademyResultsView(
+                  sessionId: sessionId,
+                  members: members,
+                  blockedReason: blockedReason,
+                  onRefresh: () => ref.refresh(provider.future),
+                  onShowAttendance: () =>
+                      DefaultTabController.of(tabContext).animateTo(0),
+                  onSaved: (outcome) {
+                    if (!context.mounted) return;
+                    refreshAfterReview(ref, sessionId);
+                    showAcademyOutcome(context, outcome, members);
+                  },
+                ),
+              ),
+            ],
+          );
         },
       ),
     );
+  }
+
+  /// One learner; [selected] is null when not picking several.
+  Widget _tile(
+    BuildContext context,
+    WidgetRef ref, {
+    required RosterMember member,
+    required bool compact,
+    required Set<String>? selected,
+    required bool blocked,
+  }) {
+    final VoidCallback? onTap;
+    Widget? leading;
+    if (selected == null) {
+      onTap = blocked
+          ? null
+          : () =>
+              reviewMember(context, ref, sessionId: sessionId, member: member);
+    } else {
+      onTap = member.canReview ? () => _toggle(ref, member.memberId) : null;
+      leading = Checkbox(
+        value: selected.contains(member.memberId),
+        semanticLabel: 'Chọn ${member.fullName}',
+        onChanged:
+            member.canReview ? (_) => _toggle(ref, member.memberId) : null,
+      );
+    }
+    return compact
+        ? ExamRosterTile(
+            member: member,
+            onTap: onTap,
+            leading: leading,
+            reviewOpen: !blocked)
+        : RosterTile(member: member, onTap: onTap, leading: leading);
   }
 
   void _toggle(WidgetRef ref, String memberId) {
@@ -179,6 +256,12 @@ class CoachSessionScreen extends ConsumerWidget {
     refreshAfterReview(ref, sessionId);
     await showBulkResult(context, outcome, members);
   }
+
+  /// The attendance tab of an exam session keeps the two filters that matter.
+  static const List<RosterFilter> _attendanceFilters = <RosterFilter>[
+    RosterFilter.all,
+    RosterFilter.pending,
+  ];
 
   static IconData _icon(RosterFilter filter) => switch (filter) {
         RosterFilter.all => HvpIcons.users,

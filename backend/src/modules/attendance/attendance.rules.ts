@@ -64,6 +64,39 @@ export function isAcademySession(sessionType: string, isExam: boolean): boolean 
   return isExam || sessionType === 'ACADEMY';
 }
 
+export type AcademyResult = 'PASS' | 'FAIL';
+
+export type AcademyRefusal = 'NOT_CONFIRMED' | 'RESULT_FINAL';
+
+export type AcademyDecision =
+  | {
+      ok: true;
+      result: AcademyResult;
+      /** False when the stored result is repeated: nothing to announce or post. */
+      changed: boolean;
+      /** True when this call may post the Academy points (first PASS only). */
+      award: boolean;
+    }
+  | { ok: false; reason: AcademyRefusal };
+
+/**
+ * ATD-03: the result of an Academy / exam session needs the learner's confirmed pass first. A PASS is
+ * final (points are posted once, an admin corrects them); a FAIL may still become a PASS (retake).
+ */
+export function decideAcademyResult(
+  current: { status: AttendanceStatus; result: AcademyResult | null },
+  passed: boolean,
+): AcademyDecision {
+  if (current.status !== 'CONFIRMED_PASS') return { ok: false, reason: 'NOT_CONFIRMED' };
+  const result: AcademyResult = passed ? 'PASS' : 'FAIL';
+  if (current.result === 'PASS') {
+    return passed
+      ? { ok: true, result, changed: false, award: false }
+      : { ok: false, reason: 'RESULT_FINAL' };
+  }
+  return { ok: true, result, changed: current.result !== result, award: passed };
+}
+
 export interface SessionDpInput {
   /** The session type's maximum, or the session's own override. */
   maxDp: number;

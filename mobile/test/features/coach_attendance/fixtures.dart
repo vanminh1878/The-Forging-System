@@ -1,3 +1,4 @@
+import 'package:hvp_forging/features/coach_attendance/domain/academy.dart';
 import 'package:hvp_forging/features/coach_attendance/domain/coach_attendance_repository.dart';
 import 'package:hvp_forging/features/coach_attendance/domain/coach_session.dart';
 import 'package:hvp_forging/features/coach_attendance/domain/history.dart';
@@ -45,6 +46,7 @@ RosterMember sampleMember(
   int dp = 0,
   String? note,
   bool otherBranch = false,
+  AcademyResult? academy,
 }) =>
     RosterMember(
       memberId: id,
@@ -58,6 +60,7 @@ RosterMember sampleMember(
       completionPercent: percent,
       dpAwarded: dp,
       coachNote: note,
+      academyResult: academy,
     );
 
 class FakeCoachAttendanceRepository implements CoachAttendanceRepository {
@@ -96,6 +99,43 @@ class FakeCoachAttendanceRepository implements CoachAttendanceRepository {
         status: SessionStatus.confirmedPass,
         dpAwarded: 55,
         marksAwarded: 5);
+  }
+
+  Future<AcademyBulkOutcome> Function(List<AcademyEntry> entries)?
+      onAcademyMany;
+  final List<(String, List<AcademyEntry>)> academyBulkCalls =
+      <(String, List<AcademyEntry>)>[];
+
+  @override
+  Future<AcademyBulkOutcome> recordAcademyResults(
+      String sessionId, List<AcademyEntry> entries) async {
+    academyBulkCalls.add((sessionId, entries));
+    if (onAcademyMany != null) return onAcademyMany!(entries);
+    return AcademyBulkOutcome(<AcademyBulkItem>[
+      for (final e in entries)
+        AcademyBulkItem(
+          memberId: e.memberId,
+          outcome: AcademyOutcome(
+            memberId: e.memberId,
+            result: e.passed ? AcademyResult.pass : AcademyResult.fail,
+            academyDp: e.passed ? 70 : 0,
+            academyMarks: e.passed ? 25 : 0,
+          ),
+        ),
+    ]);
+  }
+
+  AttitudeQuota quota = const AttitudeQuota(
+    date: '2026-03-04',
+    day: QuotaPart(limit: 12, used: 3, remaining: 9),
+    month: QuotaPart(limit: 120, used: 50, remaining: 70),
+  );
+  int quotaCalls = 0;
+
+  @override
+  Future<AttitudeQuota> attitudeQuota() async {
+    quotaCalls++;
+    return quota;
   }
 
   @override

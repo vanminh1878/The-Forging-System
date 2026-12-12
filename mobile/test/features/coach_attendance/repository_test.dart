@@ -4,6 +4,7 @@ import 'package:hvp_forging/core/error/api_exception.dart';
 import 'package:hvp_forging/core/network/api_client.dart';
 import 'package:hvp_forging/features/coach_attendance/data/coach_attendance_api.dart';
 import 'package:hvp_forging/features/coach_attendance/data/coach_attendance_repository_impl.dart';
+import 'package:hvp_forging/features/coach_attendance/domain/academy.dart';
 import 'package:hvp_forging/features/coach_attendance/domain/coach_session.dart';
 import 'package:hvp_forging/features/coach_attendance/domain/roster_member.dart';
 import 'package:hvp_forging/features/schedule/domain/schedule_models.dart';
@@ -98,6 +99,129 @@ void main() {
     expect(result.last.completionPercent, isNull);
     expect(RosterFilter.pending.apply(result), <RosterMember>[result.last]);
     expect(RosterFilter.reviewed.apply(result), <RosterMember>[first]);
+  });
+
+  test('roster maps the recorded Academy result', () async {
+    final (repo, _) = _repo((_) => okEnvelope(<Object>[
+          <String, dynamic>{
+            'memberId': 'm1',
+            'memberCode': 'HV1',
+            'fullName': 'An',
+            'status': 'CONFIRMED_PASS',
+            'academyResult': 'PASS',
+          },
+          <String, dynamic>{
+            'memberId': 'm2',
+            'memberCode': 'HV2',
+            'fullName': 'Bình',
+            'status': 'CONFIRMED_PASS',
+            'academyResult': 'FAIL',
+          },
+          <String, dynamic>{
+            'memberId': 'm3',
+            'memberCode': 'HV3',
+            'fullName': 'Cường',
+            'status': 'CONFIRMED_PASS',
+            'academyResult': null,
+          },
+        ]));
+    final result = await repo.roster('s1');
+    expect(result.map((m) => m.academyResult), <AcademyResult?>[
+      AcademyResult.pass,
+      AcademyResult.fail,
+      null,
+    ]);
+    expect(result.map(canRecordAcademy), <bool>[false, true, true]);
+  });
+
+  test('recordAcademyResults posts one result per learner', () async {
+    final (repo, adapter) = _repo((_) => okEnvelope(<String, dynamic>{
+          'sessionId': 's1',
+          'results': <Object>[
+            <String, dynamic>{
+              'memberId': 'm1',
+              'outcome': 'RECORDED',
+              'result': <String, dynamic>{
+                'memberId': 'm1',
+                'academyResult': 'PASS',
+                'academyDp': 70,
+                'academyMarks': 25,
+              },
+            },
+            <String, dynamic>{
+              'memberId': 'm2',
+              'outcome': 'RECORDED',
+              'result': <String, dynamic>{
+                'memberId': 'm2',
+                'academyResult': 'FAIL'
+              },
+            },
+            <String, dynamic>{
+              'memberId': 'm3',
+              'outcome': 'SKIPPED',
+              'error': <String, dynamic>{
+                'code': 'ACADEMY_NOT_CONFIRMED',
+                'message': 'Chưa xác nhận Đạt'
+              },
+            },
+          ],
+          'summary': <String, dynamic>{'total': 3, 'recorded': 2, 'skipped': 1},
+        }));
+    final out = await repo.recordAcademyResults('s1', const <AcademyEntry>[
+      AcademyEntry(memberId: 'm1', passed: true),
+      AcademyEntry(memberId: 'm2', passed: false, note: 'Cần ôn'),
+      AcademyEntry(memberId: 'm3', passed: true),
+    ]);
+    final request = adapter.requests.single;
+    expect(request.method, 'POST');
+    expect(request.path, '/coach/sessions/s1/academy-results/bulk');
+    expect(request.data, <String, dynamic>{
+      'results': <Map<String, dynamic>>[
+        <String, dynamic>{'memberId': 'm1', 'passed': true},
+        <String, dynamic>{'memberId': 'm2', 'passed': false, 'note': 'Cần ôn'},
+        <String, dynamic>{'memberId': 'm3', 'passed': true},
+      ],
+    });
+    expect((out.recorded, out.skipped, out.passed, out.failed), (2, 1, 1, 1));
+    expect(out.items.last.error, 'Chưa xác nhận Đạt');
+    final first = out.items.first.outcome!;
+    expect((first.academyDp, first.academyMarks), (70, 25));
+    expect(out.needsAttention, isTrue);
+  });
+
+  test('takesAcademyResult covers Academy and exam sessions only', () {
+    expect(takesAcademyResult(sampleSession('a')), isFalse);
+    expect(takesAcademyResult(sampleSession('a', exam: true)), isTrue);
+  });
+
+  test('attitudeQuota reads what is left of my grants', () async {
+    final (repo, adapter) = _repo((_) => okEnvelope(<String, dynamic>{
+          'date': '2026-03-04',
+          'day': <String, dynamic>{'limit': 12, 'used': 12, 'remaining': 0},
+          'month': <String, dynamic>{'limit': 120, 'used': 50, 'remaining': 70},
+        }));
+    final quota = await repo.attitudeQuota();
+    expect(adapter.requests.single.method, 'GET');
+    expect(adapter.requests.single.path, '/coach/attitude-quota');
+    expect((quota.day.used, quota.day.remaining, quota.month.remaining),
+        (12, 0, 70));
+    expect(quota.canGrant, isFalse);
+    expect(quota.exhaustedMessage, contains('hôm nay'));
+    expect(quota.summary, 'Còn 0/12 lượt hôm nay · 70/120 lượt tháng này');
+  });
+
+  test('attitudeQuota says which counter ran out', () {
+    const day = QuotaPart(limit: 12, used: 3, remaining: 9);
+    const month = QuotaPart(limit: 120, used: 120, remaining: 0);
+    const monthOut = AttitudeQuota(date: '2026-03-04', day: day, month: month);
+    expect(monthOut.canGrant, isFalse);
+    expect(monthOut.exhaustedMessage, contains('trong tháng'));
+    const ok = AttitudeQuota(
+        date: '2026-03-04',
+        day: day,
+        month: QuotaPart(limit: 120, used: 5, remaining: 115));
+    expect(ok.canGrant, isTrue);
+    expect(ok.exhaustedMessage, isNull);
   });
 
   test('a refusal becomes an ApiException', () async {

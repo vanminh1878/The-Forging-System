@@ -1,5 +1,5 @@
 import { sql } from '../../db/sql';
-import type { AttendanceStatus } from './attendance.rules';
+import type { AcademyResult, AttendanceStatus } from './attendance.rules';
 
 export interface ReviewSessionRow {
   id: string;
@@ -26,6 +26,9 @@ export interface ReviewRow {
   marksAwarded: number;
   attitudeGranted: boolean;
   coachNote: string | null;
+  countsDailyLimit: boolean;
+  academyResult: AcademyResult | null;
+  academyNote: string | null;
 }
 
 export interface ReviewWrite {
@@ -52,7 +55,7 @@ export interface DayPasses {
 }
 
 const COLUMNS = `id, attendance_status, checkin_at, membership_id, completion_percent, dp_awarded, marks_awarded,
-  attitude_granted, coach_note`;
+  attitude_granted, coach_note, counts_daily_limit, academy_result, academy_note`;
 
 export class AttendanceRepository {
   /** Null unless the session exists and belongs to the coach. */
@@ -161,6 +164,21 @@ export class AttendanceRepository {
         w.attitudeGranted,
         w.attitudeReason,
       ],
+    );
+  }
+
+  /** Adds the Academy points to the session totals the learner and the coach see. */
+  saveAcademyResult(
+    attendanceId: string,
+    w: { result: AcademyResult; note: string | null; dp: number; marks: number },
+  ): Promise<ReviewRow | null> {
+    return sql.one(
+      `UPDATE attendances
+          SET academy_result = $2, academy_note = $3, dp_awarded = dp_awarded + $4, marks_awarded = marks_awarded + $5,
+              updated_at = now()
+        WHERE id = $1
+        RETURNING ${COLUMNS}`,
+      [attendanceId, w.result, w.note, w.dp, w.marks],
     );
   }
 

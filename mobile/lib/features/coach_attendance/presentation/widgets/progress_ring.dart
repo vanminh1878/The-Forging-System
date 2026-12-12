@@ -10,6 +10,7 @@ class ProgressRing extends StatelessWidget {
     required this.label,
     required this.semanticLabel,
     this.size = 68,
+    this.icon,
   });
 
   /// 0..1.
@@ -17,6 +18,9 @@ class ProgressRing extends StatelessWidget {
   final String label;
   final String semanticLabel;
   final double size;
+
+  /// Shown above the label.
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +45,13 @@ class ProgressRing extends StatelessWidget {
                 padding: const EdgeInsets.all(10),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(label, style: context.txt.titleM),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      if (icon != null) Icon(icon, size: 20, color: c.gold),
+                      Text(label, style: context.txt.titleM),
+                    ],
+                  ),
                 ),
               ),
             ),
