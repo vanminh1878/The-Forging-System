@@ -50,4 +50,16 @@ void main() {
     expect(validateRankTrialNote('🥊' * 251), isNotNull);
     expect(validateRankTrialNote('ế' * 167), isNotNull);
   });
+
+  test('waiting days follow the Vietnamese calendar', () {
+    // 23:30 on 1 March in Vietnam.
+    final sent = DateTime.utc(2026, 3, 1, 16, 30);
+
+    expect(rankTrialWaitingDays(sent, DateTime.utc(2026, 3, 1, 16, 59)), 0);
+    expect(rankTrialWaitingDays(sent, DateTime.utc(2026, 3, 1, 17)), 1,
+        reason: 'midnight in Vietnam');
+    expect(rankTrialWaitingDays(sent, DateTime.utc(2026, 3, 13, 2)), 12);
+    expect(rankTrialWaitingDays(sent, DateTime.utc(2026, 2, 1)), 0,
+        reason: 'a phone clock behind the server never shows negative days');
+  });
 }

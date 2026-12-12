@@ -19,28 +19,68 @@ void main() {
       expect(find.byType(ShimmerList), findsOneWidget);
       repo.queueGate!.complete();
       await tester.pumpAndSettle();
-      expect(find.text('Nguyễn Văn An'), findsOneWidget);
+      expect(find.text('NGUYỄN VĂN AN'), findsOneWidget);
     });
 
-    testWidgets('lists open requests without the admin filter', (tester) async {
-      final repo = FakeRankTrials();
+    testWidgets('puts the longest waiting learner on the poster',
+        (tester) async {
+      final repo = FakeRankTrials(items: <RankTrial>[
+        trial(),
+        trial(
+          id: 't2',
+          memberName: 'Lê Thảo',
+          dp: 16450,
+          requestedAt: DateTime.utc(2026, 3, 8, 2),
+        ),
+      ]);
       await pumpRankTrials(tester, repo);
 
-      expect(find.text('Đăng ký lên The Contender'), findsOneWidget);
-      expect(
-          find.text('15.000 DP · 12,5 tháng ở hạng hiện tại'), findsOneWidget);
-      expect(find.text('Gửi ngày 01/03/2026'), findsOneWidget);
-      expect(find.text('CHỜ CHẤM'), findsOneWidget);
+      expect(find.text('THÍ SINH CHỜ CHẤM'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text('THÍ SINH 01'), findsOneWidget);
+      expect(find.text('CHỜ 12 NGÀY'), findsOneWidget);
+      expect(find.text('THĂNG CẤP'), findsOneWidget);
+      expect(find.text('Hạng hiện tại'), findsOneWidget);
+      expect(find.text('THE FIGHTER'), findsOneWidget);
+      expect(find.text('THE UNBROKEN'), findsOneWidget);
+      expect(find.text('15.200 DP lúc gửi'), findsOneWidget);
+      expect(find.text('Đạt mốc 15.000'), findsOneWidget);
+      expect(find.text('CHẤM ĐIỂM'), findsOneWidget);
       expect(find.text('Chờ Admin duyệt'), findsNothing);
       expect(find.text('1 / 1'), findsNothing);
       expect(repo.queueCalls, <QueueCall>[(approver: null, page: 1)]);
+
+      expect(find.text('THÍ SINH TIẾP THEO'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('02 · LÊ THẢO'), 200);
+      expect(find.text('16.450 DP'), findsOneWidget);
+      expect(find.text('Chờ 5 ngày'), findsOneWidget);
+    });
+
+    testWidgets('says when the DP sent is under the threshold', (tester) async {
+      await pumpRankTrials(
+          tester, FakeRankTrials(items: <RankTrial>[trial(dp: 14999)]));
+
+      expect(find.text('Chưa đạt mốc 15.000'), findsOneWidget);
+    });
+
+    testWidgets('works without the rank ladder', (tester) async {
+      final repo = FakeRankTrials(
+        ladderError: const ApiException(
+            code: 'NETWORK_ERROR', message: 'Mất kết nối mạng'),
+      );
+      await pumpRankTrials(tester, repo);
+
+      expect(find.text('NGUYỄN VĂN AN'), findsOneWidget);
+      expect(find.text('15.200 DP lúc gửi'), findsOneWidget);
+      expect(find.textContaining('mốc'), findsNothing);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('an empty queue offers to reload', (tester) async {
       final repo = FakeRankTrials(items: <RankTrial>[]);
       await pumpRankTrials(tester, repo);
 
-      expect(find.text('KHÔNG CÓ YÊU CẦU NÀO ĐANG CHỜ'), findsOneWidget);
+      expect(find.text('KHÔNG CÓ THÍ SINH NÀO ĐANG CHỜ'), findsOneWidget);
       await tester.tap(find.text('TẢI LẠI'));
       await tester.pumpAndSettle();
       expect(repo.queueCalls.length, 2);
@@ -57,7 +97,7 @@ void main() {
       repo.queueError = null;
       await tester.tap(find.text('THỬ LẠI'));
       await tester.pumpAndSettle();
-      expect(find.text('Nguyễn Văn An'), findsOneWidget);
+      expect(find.text('NGUYỄN VĂN AN'), findsOneWidget);
     });
 
     testWidgets('pages through the queue', (tester) async {
@@ -83,7 +123,7 @@ void main() {
       await tester.tap(find.text('VỀ TRANG ĐẦU'));
       await tester.pumpAndSettle();
 
-      expect(find.text('KHÔNG CÓ YÊU CẦU NÀO ĐANG CHỜ'), findsOneWidget);
+      expect(find.text('KHÔNG CÓ THÍ SINH NÀO ĐANG CHỜ'), findsOneWidget);
     });
 
     testWidgets('opens a request and reloads the queue on return',
@@ -91,7 +131,7 @@ void main() {
       final repo = FakeRankTrials();
       await pumpRankTrials(tester, repo);
 
-      await tester.tap(find.text('Nguyễn Văn An'));
+      await tester.tap(find.text('NGUYỄN VĂN AN'));
       await tester.pumpAndSettle();
       expect(find.byType(RankTrialDetailScreen), findsOneWidget);
 
@@ -119,8 +159,11 @@ void main() {
 
       expect(
           repo.queueCalls.single, (approver: RankTrialApprover.admin, page: 1));
-      expect(find.text('Trần Thị Bình'), findsOneWidget);
-      expect(find.text('Nguyễn Văn An'), findsNothing);
+      expect(find.text('TRẦN THỊ BÌNH'), findsOneWidget);
+      expect(find.text('NGUYỄN VĂN AN'), findsNothing);
+      expect(find.text('ỨNG VIÊN THE LEGACY'), findsOneWidget);
+      expect(find.text('XÉT DUYỆT'), findsOneWidget);
+      expect(find.textContaining('nằm ở mục “Tất cả”'), findsOneWidget);
     });
 
     testWidgets('"Tất cả" adds the coach ranks and restarts at page 1',
@@ -137,8 +180,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(repo.queueCalls.last, (approver: null, page: 1));
-      expect(find.text('Nguyễn Văn An'), findsOneWidget);
-      expect(find.text('Trần Thị Bình'), findsOneWidget);
+      expect(find.text('NGUYỄN VĂN AN'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('02 · TRẦN THỊ BÌNH'), 200);
+      expect(find.textContaining('nằm ở mục'), findsNothing);
     });
   });
 }

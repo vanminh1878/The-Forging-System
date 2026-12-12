@@ -10,8 +10,6 @@ class RankTrialRepositoryImpl implements RankTrialRepository {
 
   final RankTrialApi _api;
 
-  static const int pageSize = 20;
-
   @override
   Future<RankTrialPage> openQueue({
     RankTrialApprover? approver,
@@ -19,10 +17,11 @@ class RankTrialRepositoryImpl implements RankTrialRepository {
   }) async {
     final response = await _api.openQueue(
       page: page,
-      limit: pageSize,
+      limit: rankTrialPageSize,
       approver: approver,
     );
-    final meta = PageMeta.fromJson(response.meta, fallbackLimit: pageSize);
+    final meta =
+        PageMeta.fromJson(response.meta, fallbackLimit: rankTrialPageSize);
     return RankTrialPage(
       items: response.dataList
           .map((entry) => rankTrialFromJson(asMap(entry)))
@@ -36,6 +35,12 @@ class RankTrialRepositoryImpl implements RankTrialRepository {
   @override
   Future<RankTrial> detail(String id) async =>
       rankTrialFromJson((await _api.detail(id)).dataMap);
+
+  @override
+  Future<List<RankTrialRank>> ladder() async => (await _api.ranks())
+      .dataList
+      .map((entry) => rankTrialRankFromJson(asMap(entry)))
+      .toList(growable: false);
 
   @override
   Future<void> decide(

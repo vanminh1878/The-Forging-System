@@ -19,3 +19,10 @@ RankTrial rankTrialFromJson(JsonMap json) {
     resultNote: strOrNull(json, 'resultNote'),
   );
 }
+
+RankTrialRank rankTrialRankFromJson(JsonMap json) => RankTrialRank(
+      order: intOf(json, 'rankOrder'),
+      name: str(json, 'nameEn'),
+      dpThreshold: intOf(json, 'dpThreshold'),
+      minActiveMonths: intOf(json, 'minActiveMonths'),
+    );

@@ -20,7 +20,7 @@ class RankTrialDecisionForm extends ConsumerStatefulWidget {
   final RankTrial trial;
 
   /// Called once the server has accepted the decision.
-  final VoidCallback onDecided;
+  final ValueChanged<RankTrialDecision> onDecided;
 
   @override
   ConsumerState<RankTrialDecisionForm> createState() =>
@@ -65,11 +65,9 @@ class _RankTrialDecisionFormState extends ConsumerState<RankTrialDecisionForm> {
     if (!mounted) return;
     setState(() => _sending = null);
     if (sent) {
-      HvpToast.success(
-        context,
-        passing ? 'Đã ghi nhận kết quả Đạt.' : 'Đã ghi nhận kết quả Không đạt.',
-      );
-      widget.onDecided();
+      // A pass gets its own screen; only a fail needs a message here.
+      if (!passing) HvpToast.success(context, 'Đã ghi nhận kết quả Không đạt.');
+      widget.onDecided(decision);
       return;
     }
     HvpToast.error(
@@ -79,6 +77,42 @@ class _RankTrialDecisionFormState extends ConsumerState<RankTrialDecisionForm> {
     );
     // A refusal usually means the request changed; show its current state.
     ref.invalidate(rankTrialDetailProvider(trial.id));
+  }
+
+  /// Side by side, "Đạt" on the right; stacked on a narrow phone so neither
+  /// label gets cut.
+  Widget _buttons(bool submitting) {
+    final pass = HvpButton.primary(
+      label: 'Đạt',
+      icon: HvpIcons.checkCircle,
+      expand: true,
+      // The smaller label fits two buttons side by side on a phone.
+      small: true,
+      loading: submitting && _sending == RankTrialDecision.pass,
+      onPressed: submitting ? null : () => _decide(RankTrialDecision.pass),
+    );
+    final fail = HvpButton.danger(
+      label: 'Không đạt',
+      icon: HvpIcons.xCircle,
+      expand: true,
+      small: true,
+      loading: submitting && _sending == RankTrialDecision.fail,
+      onPressed: submitting ? null : () => _decide(RankTrialDecision.fail),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) => constraints.maxWidth < 340
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[pass, const SizedBox(height: 12), fail],
+            )
+          : Row(
+              children: <Widget>[
+                Expanded(child: fail),
+                const SizedBox(width: 12),
+                Expanded(child: pass),
+              ],
+            ),
+    );
   }
 
   @override
@@ -97,7 +131,8 @@ class _RankTrialDecisionFormState extends ConsumerState<RankTrialDecisionForm> {
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: _note,
             builder: (context, value, _) => HvpTextField(
-              label: 'Ghi chú',
+              label: 'Nhận xét của người chấm',
+              prefixIcon: HvpIcons.note,
               controller: _note,
               maxLines: 4,
               maxLength: rankTrialNoteMaxLength,
@@ -109,23 +144,7 @@ class _RankTrialDecisionFormState extends ConsumerState<RankTrialDecisionForm> {
             ),
           ),
           const SizedBox(height: 16),
-          HvpButton.primary(
-            label: 'Đạt',
-            icon: HvpIcons.checkCircle,
-            expand: true,
-            loading: submitting && _sending == RankTrialDecision.pass,
-            onPressed:
-                submitting ? null : () => _decide(RankTrialDecision.pass),
-          ),
-          const SizedBox(height: 12),
-          HvpButton.danger(
-            label: 'Không đạt',
-            icon: HvpIcons.xCircle,
-            expand: true,
-            loading: submitting && _sending == RankTrialDecision.fail,
-            onPressed:
-                submitting ? null : () => _decide(RankTrialDecision.fail),
-          ),
+          _buttons(submitting),
         ],
       ),
     );

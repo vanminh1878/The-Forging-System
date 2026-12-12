@@ -171,10 +171,10 @@ class _ConfigTab extends StatelessWidget {
           child: HvpCard(
             onTap: () => context.push(AdminPaths.rankTrials),
             child: Row(children: <Widget>[
-              Icon(HvpIcons.checkCircle, color: context.hvp.gold),
+              Icon(HvpIcons.crown, color: context.hvp.gold),
               const SizedBox(width: 12),
               Expanded(
-                  child: Text('Duyệt Rank Trial', style: context.txt.titleS)),
+                  child: Text('Duyệt thăng cấp', style: context.txt.titleS)),
               Icon(HvpIcons.caretRight, color: context.hvp.textMuted),
             ]),
           ),

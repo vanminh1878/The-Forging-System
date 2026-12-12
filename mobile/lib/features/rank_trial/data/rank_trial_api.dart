@@ -26,6 +26,8 @@ class RankTrialApi {
   Future<ApiEnvelope> detail(String id) =>
       _api.get('/rank-trials/${Uri.encodeComponent(id)}');
 
+  Future<ApiEnvelope> ranks() => _api.get('/ranks');
+
   Future<ApiEnvelope> decide(
     String id,
     RankTrialDecision decision, {

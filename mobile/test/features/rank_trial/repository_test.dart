@@ -33,7 +33,7 @@ Map<String, dynamic> _raw({String status = 'PENDING', String role = 'ADMIN'}) =>
       'id': 'trial-1',
       'memberId': 'member-1',
       'memberName': 'Nguyễn Văn An',
-      'targetRankName': 'The Legend',
+      'targetRankName': 'The Legacy',
       'targetRankOrder': 7,
       'status': status,
       'approverRole': role,
@@ -43,7 +43,7 @@ Map<String, dynamic> _raw({String status = 'PENDING', String role = 'ADMIN'}) =>
       'eligibilitySnapshot': <String, dynamic>{
         'dp': 30000,
         'monthsIn': 12.5,
-        'rank': 'The Contender',
+        'rank': 'The Unbroken',
       },
     };
 
@@ -73,7 +73,7 @@ void main() {
     expect(item.targetRankOrder, 7);
     expect(item.status, RankTrialStatus.pending);
     expect(item.approverRole, RankTrialApprover.admin);
-    expect(item.currentRankName, 'The Contender');
+    expect(item.currentRankName, 'The Unbroken');
     expect(item.dp, 30000);
     expect(item.monthsInRank, 12.5);
     expect(item.requestedAt, DateTime.utc(2026, 3, 1, 2));
@@ -86,6 +86,26 @@ void main() {
     await t.repo.openQueue(approver: RankTrialApprover.admin);
 
     expect(t.adapter.requests.single.queryParameters['approverRole'], 'ADMIN');
+  });
+
+  test('the ladder maps what each rank asks for', () async {
+    final t = _build((_) => okEnvelope(<dynamic>[
+          <String, dynamic>{
+            'id': 'r6',
+            'rankOrder': 6,
+            'nameEn': 'THE UNBROKEN',
+            'dpThreshold': 15000,
+            'minActiveMonths': 0,
+          },
+        ]));
+
+    final ladder = await t.repo.ladder();
+
+    expect(t.adapter.requests.single.method, 'GET');
+    expect(t.adapter.requests.single.path, '/ranks');
+    final rank = ladder.single;
+    expect((rank.order, rank.name, rank.dpThreshold, rank.minActiveMonths),
+        (6, 'THE UNBROKEN', 15000, 0));
   });
 
   test('a request without a snapshot keeps the standing empty', () async {

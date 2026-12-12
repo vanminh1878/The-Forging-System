@@ -11,6 +11,7 @@ import 'fixtures.dart';
 
 final _pass = find.widgetWithText(HvpButton, 'ĐẠT');
 final _fail = find.widgetWithText(HvpButton, 'KHÔNG ĐẠT');
+final _back = find.widgetWithText(HvpButton, 'VỀ DANH SÁCH');
 
 /// The confirm sheet repeats the label of the button that opened it.
 Future<void> _confirm(WidgetTester tester, Finder button) async {
@@ -20,6 +21,8 @@ Future<void> _confirm(WidgetTester tester, Finder button) async {
 
 Future<void> _tap(WidgetTester tester, Finder button) async {
   await tester.ensureVisible(button);
+  // The screen is longer than a phone: lay out the scroll before tapping.
+  await tester.pumpAndSettle();
   await tester.tap(button);
   await tester.pumpAndSettle();
 }
@@ -28,11 +31,17 @@ void main() {
   testWidgets('RT-06 shows what the learner sent', (tester) async {
     await pumpRankTrials(tester, FakeRankTrials(), openTrialId: 't1');
 
-    expect(find.text('The Contender'), findsOneWidget);
-    expect(find.text('The Fighter'), findsOneWidget);
+    expect(find.text('CHI TIẾT THÍ SINH'), findsOneWidget);
+    expect(find.text('NGUYỄN VĂN AN'), findsOneWidget);
+    expect(find.text('THE FIGHTER'), findsOneWidget);
+    expect(find.text('THE UNBROKEN'), findsOneWidget);
+    expect(find.text('15.200'), findsOneWidget);
     expect(find.text('15.000'), findsOneWidget);
     expect(find.text('12,5 tháng'), findsOneWidget);
-    expect(find.text('01/03/2026 09:00'), findsOneWidget);
+    expect(find.text('Không'), findsOneWidget);
+    expect(find.text('12 ngày'), findsOneWidget);
+    expect(find.text('Gửi 01/03/2026'), findsOneWidget);
+    expect(find.text('Coach chấm'), findsOneWidget);
     expect(_pass, findsOneWidget);
     expect(_fail, findsOneWidget);
   });
@@ -41,20 +50,25 @@ void main() {
       (tester) async {
     final repo = FakeRankTrials();
     await pumpRankTrials(tester, repo);
-    await tester.tap(find.text('Nguyễn Văn An'));
+    await tester.tap(find.text('NGUYỄN VĂN AN'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), '  Kỹ thuật tốt  ');
 
     await _tap(tester, _pass);
     expect(
-        find.textContaining('sẽ được nâng lên The Contender'), findsOneWidget);
+        find.textContaining('sẽ được nâng lên The Unbroken'), findsOneWidget);
     await _confirm(tester, _pass);
 
     expect(repo.decisions.single.decision, RankTrialDecision.pass);
     expect(repo.decisions.single.id, 't1');
     expect(repo.decisions.single.note, '  Kỹ thuật tốt  ',
         reason: 'the repository trims');
-    expect(find.text('Đã ghi nhận kết quả Đạt.'), findsOneWidget);
+    expect(find.text('THĂNG CẤP'), findsOneWidget);
+    expect(find.text('THE UNBROKEN'), findsOneWidget);
+    expect(find.text('Đã nâng lên hạng VI và gửi thông báo cho học viên.'),
+        findsOneWidget);
+
+    await _tap(tester, _back);
     expect(find.byType(RankTrialDetailScreen), findsNothing);
     expect(repo.queueCalls.length, 2, reason: 'the queue reloads on return');
   });
@@ -67,6 +81,7 @@ void main() {
 
     await _tap(tester, _pass);
     await _confirm(tester, _pass);
+    await _tap(tester, _back);
 
     expect(find.byType(RankTrialDetailScreen), findsNothing);
     expect(repo.queueCalls.length, 1);
@@ -118,7 +133,7 @@ void main() {
 
     repo.decideGate!.complete();
     await tester.pumpAndSettle();
-    expect(find.byType(RankTrialDetailScreen), findsNothing);
+    expect(_back, findsOneWidget);
   });
 
   testWidgets('a refusal stays on screen, keeps the note and reloads',
@@ -176,6 +191,20 @@ void main() {
     await _tap(tester, _pass);
     expect(find.text('Ghi chú tối đa 500 ký tự.'), findsOneWidget);
     expect(repo.decisions, isEmpty);
+  });
+
+  testWidgets('the two decisions stack on a narrow phone', (tester) async {
+    await pumpRankTrials(tester, FakeRankTrials(), openTrialId: 't1');
+    await tester.ensureVisible(_fail);
+    expect(tester.getTopLeft(_fail).dy, tester.getTopLeft(_pass).dy);
+
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(_fail);
+    expect(
+        tester.getTopLeft(_fail).dy, greaterThan(tester.getTopLeft(_pass).dy));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a coach cannot decide an admin rank', (tester) async {

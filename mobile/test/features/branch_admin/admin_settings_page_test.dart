@@ -42,7 +42,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Hạn mức DP mỗi tháng'), findsOneWidget);
-    expect(find.text('Duyệt Rank Trial'), findsOneWidget);
+    expect(find.text('Duyệt thăng cấp'), findsOneWidget);
 
     final armoryTab = find.text('ARMORY');
     await tester.ensureVisible(armoryTab);

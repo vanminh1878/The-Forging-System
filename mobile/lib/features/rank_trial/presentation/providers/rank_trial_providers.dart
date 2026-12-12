@@ -23,5 +23,18 @@ final rankTrialDetailProvider =
   (ref, id) => ref.watch(rankTrialRepositoryProvider).detail(id),
 );
 
+/// The ladder keyed by rank order. Screens work without it while it loads or
+/// when it fails: only the requirement column is left blank.
+final rankTrialLadderProvider =
+    FutureProvider.autoDispose<Map<int, RankTrialRank>>((ref) async {
+  final ranks = await ref.watch(rankTrialRepositoryProvider).ladder();
+  return <int, RankTrialRank>{for (final rank in ranks) rank.order: rank};
+});
+
+/// Clock for the waiting days; tests override it.
+final rankTrialNowProvider = Provider.autoDispose<DateTime>(
+  (ref) => DateTime.now(),
+);
+
 final rankTrialDecisionProvider =
     NotifierProvider<SubmitNotifier, SubmitState>(SubmitNotifier.new);

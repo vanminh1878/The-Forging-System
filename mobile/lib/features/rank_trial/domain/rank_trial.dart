@@ -1,8 +1,13 @@
 /// Rank Trial requests as examiners see them (`GET /rank-trials`, RT-05..08).
 library;
 
+import '../../../core/utils/formatters.dart';
+
 /// Longest note the decision endpoint accepts (UTF-16 code units, like the API).
 const int rankTrialNoteMaxLength = 500;
+
+/// Learners per page of the queue.
+const int rankTrialPageSize = 20;
 
 enum RankTrialStatus {
   pending('PENDING', 'Chờ chấm'),
@@ -96,6 +101,37 @@ class RankTrial {
 
   final DateTime? evaluatedAt;
   final String? resultNote;
+
+  /// A trial is always for the rank right above the learner's own.
+  int get currentRankOrder => targetRankOrder - 1;
+}
+
+/// What one rank asks for (`GET /ranks`).
+class RankTrialRank {
+  const RankTrialRank({
+    required this.order,
+    required this.name,
+    required this.dpThreshold,
+    required this.minActiveMonths,
+  });
+
+  final int order;
+  final String name;
+  final int dpThreshold;
+
+  /// Months to spend in the rank below; 0 when there is no waiting period.
+  final int minActiveMonths;
+}
+
+/// Whole days a request has waited, counted on the Vietnamese calendar.
+int rankTrialWaitingDays(DateTime requestedAt, DateTime now) {
+  DateTime day(DateTime instant) {
+    final local = toVietnamTime(instant);
+    return DateTime.utc(local.year, local.month, local.day);
+  }
+
+  final days = day(now).difference(day(requestedAt)).inDays;
+  return days < 0 ? 0 : days;
 }
 
 /// One page of the queue.

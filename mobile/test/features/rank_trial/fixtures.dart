@@ -17,10 +17,13 @@ RankTrial trial({
   String id = 't1',
   String memberName = 'Nguyễn Văn An',
   int targetRankOrder = 6,
-  String targetRankName = 'The Contender',
+  String targetRankName = 'The Unbroken',
   RankTrialStatus status = RankTrialStatus.pending,
   RankTrialApprover approverRole = RankTrialApprover.coach,
   String? resultNote,
+  int dp = 15200,
+  DateTime? requestedAt,
+  String currentRankName = 'The Fighter',
 }) =>
     RankTrial(
       id: id,
@@ -29,9 +32,9 @@ RankTrial trial({
       targetRankOrder: targetRankOrder,
       status: status,
       approverRole: approverRole,
-      requestedAt: DateTime.utc(2026, 3, 1, 2),
-      currentRankName: 'The Fighter',
-      dp: 15000,
+      requestedAt: requestedAt ?? DateTime.utc(2026, 3, 1, 2),
+      currentRankName: currentRankName,
+      dp: dp,
       monthsInRank: 12.5,
       resultNote: resultNote,
     );
@@ -40,12 +43,26 @@ final adminTrial = trial(
   id: 't7',
   memberName: 'Trần Thị Bình',
   targetRankOrder: 7,
-  targetRankName: 'The Legend',
+  targetRankName: 'The Legacy',
+  currentRankName: 'The Unbroken',
+  dp: 24380,
   approverRole: RankTrialApprover.admin,
 );
 
 typedef QueueCall = ({RankTrialApprover? approver, int page});
 typedef Decision = ({String id, RankTrialDecision decision, String? note});
+
+/// Twelve days after [trial] was sent.
+final fixedNow = DateTime.utc(2026, 3, 13, 2);
+
+const rankLadder = <RankTrialRank>[
+  RankTrialRank(
+      order: 5, name: 'The Fighter', dpThreshold: 9000, minActiveMonths: 0),
+  RankTrialRank(
+      order: 6, name: 'The Unbroken', dpThreshold: 15000, minActiveMonths: 0),
+  RankTrialRank(
+      order: 7, name: 'The Legacy', dpThreshold: 24000, minActiveMonths: 0),
+];
 
 class FakeRankTrials implements RankTrialRepository {
   FakeRankTrials({
@@ -54,6 +71,7 @@ class FakeRankTrials implements RankTrialRepository {
     this.queueError,
     this.detailError,
     this.decideError,
+    this.ladderError,
   }) : items = items ?? <RankTrial>[trial()];
 
   List<RankTrial> items;
@@ -61,6 +79,7 @@ class FakeRankTrials implements RankTrialRepository {
   Object? queueError;
   Object? detailError;
   Object? decideError;
+  Object? ladderError;
 
   /// Set to keep a call in flight until the test completes it.
   Completer<void>? queueGate;
@@ -92,6 +111,12 @@ class FakeRankTrials implements RankTrialRepository {
   Future<RankTrial> detail(String id) async {
     if (detailError != null) throw detailError!;
     return items.firstWhere((t) => t.id == id);
+  }
+
+  @override
+  Future<List<RankTrialRank>> ladder() async {
+    if (ladderError != null) throw ladderError!;
+    return rankLadder;
   }
 
   @override
@@ -147,6 +172,7 @@ Future<void> pumpRankTrials(
     themeMode: themeMode,
     overrides: <Override>[
       rankTrialRepositoryProvider.overrideWithValue(repository),
+      rankTrialNowProvider.overrideWithValue(fixedNow),
     ],
   );
   if (openTrialId != null) {
