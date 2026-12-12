@@ -4,7 +4,7 @@ import { clock } from '../../common/utils/clock';
 import { localDate, monthStartOf, startOfLocalDay } from '../../common/utils/time';
 import { env } from '../../config/env';
 import { db } from '../../db/database';
-import type { AttendanceConfirmedEvent } from '../../shared/events';
+import type { AcademyResultRecordedEvent, AttendanceConfirmedEvent } from '../../shared/events';
 import type { MembershipPort } from '../../shared/ports';
 import type { AuditService } from '../audit/audit.service';
 import { NotificationEvent } from '../notifications/notification.events';
@@ -13,6 +13,7 @@ import type { AwardInput, PointsPort } from '../points/points.service';
 import type { SettingsService } from '../settings/settings.service';
 import type { AttendanceRepository, ReviewRow, ReviewSessionRow } from './attendance.repository';
 import {
+  decideAcademyResult,
   decideReview,
   hasStarted,
   isAcademySession,
@@ -20,8 +21,19 @@ import {
   nextNote,
   sessionDp,
 } from './attendance.rules';
-import type { ReviewRefusal, ReviewVerdict, SessionCharge } from './attendance.rules';
-import type { BulkReviewInput, ReviewInput } from './attendance.validation';
+import type {
+  AcademyRefusal,
+  AcademyResult,
+  ReviewRefusal,
+  ReviewVerdict,
+  SessionCharge,
+} from './attendance.rules';
+import type {
+  AcademyResultInput,
+  BulkAcademyInput,
+  BulkReviewInput,
+  ReviewInput,
+} from './attendance.validation';
 
 export type ReviewWarningCode =
   | 'DAILY_LIMIT_REACHED'
@@ -92,6 +104,55 @@ interface Grade {
   attitudeGranted: boolean;
   warnings: ReviewWarning[];
 }
+
+/** What recording an Academy / exam result did (ATD-03). */
+export interface AcademyResultOutcome {
+  attendanceId: string;
+  sessionId: string;
+  memberId: string;
+  academyResult: AcademyResult;
+  academyNote: string | null;
+  /** Totals of the whole session (confirmation, attitude and Academy points, after the monthly cap). */
+  dpAwarded: number;
+  marksAwarded: number;
+  /** Posted by this call only: zero when the result was repeated or was not a pass. */
+  academyDp: number;
+  academyMarks: number;
+  warnings: ReviewWarning[];
+}
+
+export type BulkAcademyItem =
+  | { memberId: string; outcome: 'RECORDED'; result: AcademyResultOutcome }
+  | { memberId: string; outcome: 'SKIPPED'; error: { code: string; message: string } };
+
+export interface BulkAcademyOutcome {
+  sessionId: string;
+  /** In the order the members were sent. */
+  results: BulkAcademyItem[];
+  summary: { total: number; recorded: number; skipped: number };
+}
+
+/** The coach's attitude allowance (ATD-04): how many grants are used and left today and this month. */
+export interface AttitudeQuota {
+  /** Local date (YYYY-MM-DD) the daily count refers to. */
+  date: string;
+  day: { limit: number; used: number; remaining: number };
+  month: { limit: number; used: number; remaining: number };
+}
+
+/** Refusals that concern one learner only: the rest of an Academy batch goes on. */
+const ACADEMY_SKIPPABLE = new Set(['MEMBER_NOT_IN_SESSION', 'ACADEMY_NOT_CONFIRMED', 'ACADEMY_RESULT_FINAL']);
+
+const academyRefusal = (reason: AcademyRefusal): AppError =>
+  reason === 'RESULT_FINAL'
+    ? conflict(
+        'Học viên đã Đạt kiểm tra nên không đổi thành Không đạt. Liên hệ quản trị viên nếu cần điều chỉnh điểm.',
+        'ACADEMY_RESULT_FINAL',
+      )
+    : unprocessable(
+        'Chỉ ghi được kết quả cho học viên đã được xác nhận Đạt ở buổi này.',
+        'ACADEMY_NOT_CONFIRMED',
+      );
 
 const refusal = (reason: ReviewRefusal): AppError =>
   reason === 'ALREADY_PASSED'
@@ -186,6 +247,214 @@ export class AttendanceService {
       results,
       summary: { total: results.length, reviewed, skipped: results.length - reviewed },
     };
+  }
+
+  /** ATD-03 / ATD-05: PASS or FAIL of one learner of an Academy or exam session of the coach. */
+  async recordAcademyResult(
+    coachId: string,
+    sessionId: string,
+    memberId: string,
+    input: AcademyResultInput,
+  ): Promise<AcademyResultOutcome> {
+    const session = await this.academySession(coachId, sessionId);
+    return this.recordAcademyMember(coachId, session, memberId, input);
+  }
+
+  /**
+   * ATD-08: one result per learner, in one transaction. A learner who cannot get a result is rolled back to
+   * a savepoint and reported; an unexpected error rolls the whole batch back.
+   */
+  async recordAcademyResults(
+    coachId: string,
+    sessionId: string,
+    input: BulkAcademyInput,
+  ): Promise<BulkAcademyOutcome> {
+    const session = await this.academySession(coachId, sessionId);
+    const done = new Map<string, BulkAcademyItem>();
+    // One lock order for every batch, so overlapping batches wait for each other instead of deadlocking.
+    for (const item of [...input.results].sort((a, b) => (a.memberId < b.memberId ? -1 : 1))) {
+      const { memberId, ...verdict } = item;
+      try {
+        const result = await db.nested(() => this.recordAcademyMember(coachId, session, memberId, verdict));
+        done.set(memberId, { memberId, outcome: 'RECORDED', result });
+      } catch (err) {
+        if (!(err instanceof AppError && ACADEMY_SKIPPABLE.has(err.code))) throw err;
+        done.set(memberId, { memberId, outcome: 'SKIPPED', error: { code: err.code, message: err.message } });
+      }
+    }
+    const results = input.results.map((i) => done.get(i.memberId) as BulkAcademyItem);
+    const recorded = results.filter((r) => r.outcome === 'RECORDED').length;
+    return {
+      sessionId,
+      results,
+      summary: { total: results.length, recorded, skipped: results.length - recorded },
+    };
+  }
+
+  /** ATD-04: what is left of the coach's attitude grants today and this month. */
+  async attitudeQuota(coachId: string): Promise<AttitudeQuota> {
+    const date = localDate(clock.now());
+    const [used, perDay, perMonth] = await Promise.all([
+      this.repo.attitudeGrants(coachId, startOfLocalDay(date), startOfLocalDay(monthStartOf(date))),
+      this.settings.getNumber('points.coach_attitude_limit_per_day'),
+      this.settings.getNumber('points.coach_attitude_limit_per_month'),
+    ]);
+    const part = (limit: number, count: number) => ({
+      limit,
+      used: count,
+      remaining: Math.max(0, limit - count),
+    });
+    return { date, day: part(perDay, used.day), month: part(perMonth, used.month) };
+  }
+
+  private async recordAcademyMember(
+    coachId: string,
+    session: ReviewSessionRow,
+    memberId: string,
+    input: AcademyResultInput,
+  ): Promise<AcademyResultOutcome> {
+    if (!(await this.repo.onRoster(session.id, memberId, env.APP_TIMEZONE))) throw notOnRoster();
+    const before = await this.repo.lock(session.id, memberId);
+    if (!before) throw academyRefusal('NOT_CONFIRMED');
+    const decision = decideAcademyResult(
+      { status: before.attendanceStatus, result: before.academyResult },
+      input.passed,
+    );
+    if (!decision.ok) throw academyRefusal(decision.reason);
+
+    const note = nextNote(before.academyNote, input.note);
+    if (!decision.changed) {
+      // The same result sent again (lost response, double tap): only a new note is saved.
+      if (note === before.academyNote) return this.academyOutcome(session.id, memberId, before, 0, 0, []);
+      const saved = (await this.repo.saveAcademyResult(before.id, {
+        result: decision.result,
+        note,
+        dp: 0,
+        marks: 0,
+      })) as ReviewRow;
+      await this.auditAcademy(coachId, before, saved, decision.result, note, 0, 0);
+      return this.academyOutcome(session.id, memberId, saved, 0, 0, []);
+    }
+
+    let dp = 0;
+    let marks = 0;
+    const warnings: ReviewWarning[] = [];
+    if (decision.award) {
+      // A pass that the daily limit did not count (second regular session of the day) earns nothing.
+      if (session.countsDailyLimit && !before.countsDailyLimit) {
+        warnings.push(warning('DAILY_LIMIT_REACHED'));
+      } else {
+        const [passDp, passMarks] = await Promise.all([
+          this.settings.getNumber('points.academy_pass_dp'),
+          this.settings.getNumber('points.academy_pass_marks'),
+        ]);
+        if (passDp || passMarks) {
+          const { transaction } = await this.points.award({
+            memberId,
+            source: 'ACADEMY',
+            dp: passDp,
+            marks: passMarks,
+            note: `${titleOf(session)} · đạt kiểm tra Academy`,
+            by: coachId,
+            attendanceId: before.id,
+            membershipId: before.membershipId ?? undefined,
+            idempotencyKey: `academy:${before.id}`,
+          });
+          dp = transaction.dpAmount;
+          marks = transaction.marksAmount;
+        }
+      }
+    }
+    const after = (await this.repo.saveAcademyResult(before.id, {
+      result: decision.result,
+      note,
+      dp,
+      marks,
+    })) as ReviewRow;
+    await this.auditAcademy(coachId, before, after, decision.result, note, dp, marks);
+
+    if (decision.result === 'FAIL') {
+      await this.notifier.notifyMember({
+        userId: memberId,
+        event: NotificationEvent.ACADEMY_FAILED,
+        title: 'CHƯA ĐẠT KIỂM TRA',
+        body: `Bạn chưa đạt kết quả kiểm tra Academy của ${titleOf(session)}. Hãy trao đổi với Coach để ôn luyện và kiểm tra lại.`,
+        payload: { sessionId: session.id, attendanceId: before.id },
+        dedupeKey: `academy-failed:${before.id}`,
+      });
+    } else if (dp > 0) {
+      await this.notifier.notifyFromTemplate(
+        memberId,
+        NotificationEvent.SESSION_COMPLETED,
+        { dp },
+        {
+          dedupeKey: `academy-passed:${before.id}`,
+          payload: { sessionId: session.id, attendanceId: before.id },
+        },
+      );
+    }
+    await eventBus.emit(DomainEvents.ACADEMY_RESULT_RECORDED, {
+      attendanceId: before.id,
+      memberId,
+      sessionId: session.id,
+      branchId: session.branchId,
+      passed: decision.result === 'PASS',
+      recordedBy: coachId,
+    } satisfies AcademyResultRecordedEvent);
+    return this.academyOutcome(session.id, memberId, after, dp, marks, warnings);
+  }
+
+  private async auditAcademy(
+    coachId: string,
+    before: ReviewRow,
+    after: ReviewRow,
+    result: AcademyResult,
+    note: string | null,
+    dp: number,
+    marks: number,
+  ): Promise<void> {
+    await this.audit.record({
+      actorId: coachId,
+      action: 'ACADEMY_RESULT_RECORDED',
+      entityType: 'ATTENDANCE',
+      entityId: after.id,
+      before: { academyResult: before.academyResult, academyNote: before.academyNote },
+      after: { academyResult: result, academyNote: note, dp, marks },
+      reason:
+        note ??
+        (result === 'PASS' ? 'Coach ghi kết quả Academy: Đạt' : 'Coach ghi kết quả Academy: Không đạt'),
+    });
+  }
+
+  private academyOutcome(
+    sessionId: string,
+    memberId: string,
+    row: ReviewRow,
+    academyDp: number,
+    academyMarks: number,
+    warnings: ReviewWarning[],
+  ): AcademyResultOutcome {
+    return {
+      attendanceId: row.id,
+      sessionId,
+      memberId,
+      academyResult: row.academyResult as AcademyResult,
+      academyNote: row.academyNote,
+      dpAwarded: row.dpAwarded,
+      marksAwarded: row.marksAwarded,
+      academyDp,
+      academyMarks,
+      warnings,
+    };
+  }
+
+  /** A started session of the coach that takes an Academy / exam result. */
+  private async academySession(coachId: string, sessionId: string): Promise<ReviewSessionRow> {
+    const session = await this.reviewableSession(coachId, sessionId);
+    if (!isAcademySession(session.sessionType, session.isExam)) {
+      throw unprocessable('Chỉ ghi được kết quả cho buổi Academy hoặc buổi kiểm tra.', 'SESSION_NOT_ACADEMY');
+    }
+    return session;
   }
 
   private async reviewMember(
@@ -405,13 +674,8 @@ export class AttendanceService {
   }
 
   private async coachMayGrant(coachId: string): Promise<boolean> {
-    const today = localDate(clock.now());
-    const [used, perDay, perMonth] = await Promise.all([
-      this.repo.attitudeGrants(coachId, startOfLocalDay(today), startOfLocalDay(monthStartOf(today))),
-      this.settings.getNumber('points.coach_attitude_limit_per_day'),
-      this.settings.getNumber('points.coach_attitude_limit_per_month'),
-    ]);
-    return used.day < perDay && used.month < perMonth;
+    const { day, month } = await this.attitudeQuota(coachId);
+    return day.remaining > 0 && month.remaining > 0;
   }
 
   private async settleSession(membershipId: string | null, charge: SessionCharge): Promise<void> {

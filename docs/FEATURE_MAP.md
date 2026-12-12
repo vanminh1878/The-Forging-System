@@ -36,7 +36,8 @@ Trạng thái: ✅ đã có · ⬜ cần code. Gợi ý module = tên thư mục
 | UC | Module | Bảng | Ghi chú |
 |---|---|---|---|
 | HV-12, LT-01 | `checkin` | checkin_codes, attendances | QR xoay vòng theo chi nhánh (TTL `checkin.code_ttl_seconds`); học viên quét → chọn buổi hôm nay → xác nhận → `AWAITING_COACH`; FROZEN không check-in được; mọi chi nhánh |
-| COACH-03..06, 08 | `attendance` | attendances | Coach xác nhận (≥ ngưỡng 70%) → cộng DP/Marks qua `PointsPort.award` (key `attendance:<id>`), phát `ATTENDANCE_CONFIRMED`; điểm thái độ (1 lần/buổi, giới hạn ngày/tháng của coach); kết quả Academy; comeback bonus; lịch sử xác nhận |
+| COACH-03..06, 08 | `attendance` | attendances | Coach xác nhận (≥ ngưỡng 70%) → cộng DP/Marks qua `PointsPort.award` (key `attendance:<id>`), phát `ATTENDANCE_CONFIRMED`; điểm thái độ (1 lần/buổi, giới hạn ngày/tháng của coach); kết quả Academy; lịch sử xác nhận |
+| CMB-01..04 | `comeback` | point_transactions (`COMEBACK`) | Nghe `ATTENDANCE_CONFIRMED`: Đạt buổi sau ≥ `points.comeback_gap_days` (14) ngày kể từ buổi Đạt trước → +`points.comeback_dp` (50) DP, 1 lần mỗi lần vắng (key `comeback:<id buổi trước>`), chịu trần tháng; thông báo `COMEBACK_BONUS` |
 | HV-13, HV-14 | `attendance` | attendances | Work Log, ghi chú coach |
 | SYS-03, SYS-04, HV-05 | `streak` | streak_logs, streak_freeze_grants | Chốt tuần, Streak Freeze tự dùng, mốc tuần 4/8/12 |
 

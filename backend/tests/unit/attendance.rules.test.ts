@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  decideAcademyResult,
   decideReview,
   hasStarted,
   isAcademySession,
@@ -110,6 +111,59 @@ describe('isAcademySession', () => {
     expect(isAcademySession('ACADEMY', false)).toBe(true);
     expect(isAcademySession('GROUP', true)).toBe(true);
     expect(isAcademySession('GROUP', false)).toBe(false);
+  });
+});
+
+describe('decideAcademyResult (ATD-03)', () => {
+  const none = { status: 'CONFIRMED_PASS' as const, result: null };
+
+  it('needs a confirmed pass first', () => {
+    for (const status of ['UPCOMING', 'AWAITING_COACH', 'CONFIRMED_FAIL', 'ABSENT'] as const) {
+      for (const passed of [true, false]) {
+        expect(decideAcademyResult({ status, result: null }, passed)).toEqual({
+          ok: false,
+          reason: 'NOT_CONFIRMED',
+        });
+      }
+    }
+  });
+
+  it('awards only the first pass', () => {
+    expect(decideAcademyResult(none, true)).toEqual({ ok: true, result: 'PASS', changed: true, award: true });
+    expect(decideAcademyResult({ ...none, result: 'FAIL' }, true)).toEqual({
+      ok: true,
+      result: 'PASS',
+      changed: true,
+      award: true,
+    });
+    expect(decideAcademyResult({ ...none, result: 'PASS' }, true)).toEqual({
+      ok: true,
+      result: 'PASS',
+      changed: false,
+      award: false,
+    });
+  });
+
+  it('records a fail without points, and a repeated fail changes nothing', () => {
+    expect(decideAcademyResult(none, false)).toEqual({
+      ok: true,
+      result: 'FAIL',
+      changed: true,
+      award: false,
+    });
+    expect(decideAcademyResult({ ...none, result: 'FAIL' }, false)).toEqual({
+      ok: true,
+      result: 'FAIL',
+      changed: false,
+      award: false,
+    });
+  });
+
+  it('never turns a pass into a fail', () => {
+    expect(decideAcademyResult({ ...none, result: 'PASS' }, false)).toEqual({
+      ok: false,
+      reason: 'RESULT_FINAL',
+    });
   });
 });
 

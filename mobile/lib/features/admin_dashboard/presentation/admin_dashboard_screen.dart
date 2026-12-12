@@ -28,10 +28,18 @@ class AdminDashboardScreen extends ConsumerStatefulWidget {
 
 class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 3, vsync: this)
-    ..addListener(() {
-      setState(() {});
-    });
+  // Created in initState: a lazy initializer would first run inside dispose when
+  // the summary never loaded, and a ticker cannot be looked up by then.
+  late final TabController _tabs;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabs = TabController(length: 3, vsync: this)
+      ..addListener(() {
+        setState(() {});
+      });
+  }
 
   @override
   void dispose() {

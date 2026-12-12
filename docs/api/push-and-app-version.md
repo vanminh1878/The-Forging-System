@@ -19,6 +19,10 @@ Cấu hình Firebase: [FIREBASE_PUSH.md](../release/FIREBASE_PUSH.md).
 - `data` của thông báo: `{ event, notificationId? }`.
 - Ảnh banner (`SESSION_CANCELLED`, `RANK_EARNED`, `ARMORY_READY`, `BROADCAST`, `APP_UPDATE`): `{PUBLIC_BASE_URL}/static/push/<tên>.png`, chỉ gắn khi `PUBLIC_BASE_URL` là `https`. File nguồn ở `backend/assets/push/`.
 
+## Admin: mẫu thông báo và thông báo chung
+
+`GET /admin/notifications/templates`, `PUT /admin/notifications/templates/:event`, `POST /admin/notifications/broadcast` (Admin, Super Admin). Body, giới hạn độ dài và giới hạn hiện tại: [NTF_ADMIN_FE.md](../NTF_ADMIN_FE.md).
+
 ## GET `/app/version?platform=ANDROID|IOS`
 
 Công khai (không cần đăng nhập). Trả 200:

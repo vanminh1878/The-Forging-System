@@ -95,6 +95,8 @@ import { attendanceRoutes } from './modules/attendance/attendance.routes';
 import { AttendanceService } from './modules/attendance/attendance.service';
 import { CourseProgressRepository } from './modules/courses/course-progress.repository';
 import { CourseProgressService } from './modules/courses/course-progress.service';
+import { ComebackRepository } from './modules/comeback/comeback.repository';
+import { ComebackService } from './modules/comeback/comeback.service';
 // [imports:feature-modules] (one line per module, keep alphabetical)
 
 /** Everything the HTTP layer and the scheduled jobs need, wired once at startup. */
@@ -335,6 +337,11 @@ export function buildContainer(overrides: ContainerOverrides = {}): Container {
     cron: '20 0 * * *',
     run: ({ now, runBy }) => leaderboardSeasons.closeEndedSeasons(now, runBy),
   });
+  // CMB: passing a session after a long absence earns the one-off comeback bonus.
+  const comeback = new ComebackService(new ComebackRepository(), points, settings, notifications);
+  eventBus.on<AttendanceConfirmedEvent>(DomainEvents.ATTENDANCE_CONFIRMED, (e) =>
+    comeback.onAttendanceConfirmed(e),
+  );
   // [modules:feature-modules]
 
   // ---- routers ----

@@ -40,6 +40,7 @@ Event được `await` tuần tự **trong cùng transaction** với hành độ
 - Trigger DB giữ `members.dp_balance/marks_balance` đồng bộ và chặn số dư âm.
 - Idempotency: `idempotencyKey` (đã prefix tenant) chặn cộng trùng khi thao tác bị retry.
 - Monthly cap (DP 1.200 / Marks 150, cấu hình được) chỉ áp cho nguồn SESSION, ATTITUDE, ACADEMY, CHALLENGE, COMEBACK; Rank Trial, Early Renewal, điều chỉnh tay và Armory không bị cap.
+- Thưởng quay lại (`COMEBACK`, module `comeback`): nghe `ATTENDANCE_CONFIRMED`, nếu khoảng cách tới buổi Đạt trước ≥ `points.comeback_gap_days` thì `award` `points.comeback_dp` với key `comeback:<id buổi trước>` (mỗi lần vắng một lần). Chi tiết ở `docs/api/attendance.md`.
 
 ### Hạng (rank)
 `rank.engine.ts` là hàm thuần: DP + time-gate + course-gate + trial-gate. Time-gate = thời gian ở *hạng hiện tại* (lấy từ `member_rank_history.earned_at`), hạng I→V chỉ cần đủ DP + thời gian, V→VI cần coach chấm Rank Trial, VI→VII cần admin chấm (migration `0003`). Mọi thay đổi DP phát `POINTS_AWARDED` → `RankService.reevaluate` (lên/xuống/khôi phục hạng, cấp/gỡ huy hiệu). Xuống hạng tự động; khôi phục hạng ≤ đỉnh cũ không cần thi lại.

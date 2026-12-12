@@ -91,3 +91,34 @@ const periodQuery = <T extends [string, ...string[]]>(statuses: T) =>
 export const historyQuery = periodQuery(['CONFIRMED_PASS', 'CONFIRMED_FAIL', 'ABSENT']);
 
 export const workLogQuery = periodQuery(['AWAITING_COACH', 'CONFIRMED_PASS', 'CONFIRMED_FAIL', 'ABSENT']);
+
+const RESULT_MESSAGE = 'Vui lòng chọn Đạt hoặc Không đạt.';
+const passedField = z.boolean({ required_error: RESULT_MESSAGE, invalid_type_error: RESULT_MESSAGE });
+
+/** ATD-03: the PASS/FAIL result of one learner of an Academy / exam session. An empty note clears it. */
+export const academyResultBody = z.object({ passed: passedField, note: coachNote.optional() });
+
+export type AcademyResultInput = z.infer<typeof academyResultBody>;
+
+const RESULTS_MESSAGE = 'Chọn từ 1 đến 100 học viên.';
+
+/** ATD-08: a result for each learner of an exam session. */
+export const bulkAcademyBody = z.object({
+  results: z
+    .array(
+      z.object({
+        memberId: z.string().uuid('Học viên không hợp lệ.'),
+        passed: passedField,
+        note: coachNote.optional(),
+      }),
+      { required_error: RESULTS_MESSAGE, invalid_type_error: RESULTS_MESSAGE },
+    )
+    .min(1, RESULTS_MESSAGE)
+    .max(100, RESULTS_MESSAGE)
+    .refine(
+      (items) => new Set(items.map((i) => i.memberId)).size === items.length,
+      'Danh sách học viên bị trùng.',
+    ),
+});
+
+export type BulkAcademyInput = z.infer<typeof bulkAcademyBody>;

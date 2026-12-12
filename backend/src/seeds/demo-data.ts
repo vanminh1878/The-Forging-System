@@ -1,3 +1,4 @@
+import { clock, fixedClock, resetClock, setClock } from '../common/utils/clock';
 import { hashPassword } from '../common/utils/password';
 import { db } from '../db/database';
 import { sql } from '../db/sql';
@@ -40,6 +41,16 @@ const MEMBERS: DemoMember[] = [
   { fullName: 'Học Viên Kỳ Cựu', phone: '0911000004', email: 'veteran@demo.hvp', dp: 5400, marks: 320, joinedDaysAgo: 240, branchCode: 'Q7' },
 ];
 
+/** Runs `fn` as if it happened `days` ago: the rank ladder counts the time spent in the current rank. */
+async function daysAgo<T>(days: number, fn: () => Promise<T>): Promise<T> {
+  setClock(fixedClock(new Date(clock.now().getTime() - days * 86_400_000)));
+  try {
+    return await fn();
+  } finally {
+    resetClock();
+  }
+}
+
 /**
  * Development fixtures: one staff account per role and a few learners at different
  * stages of the rank ladder. Idempotent - existing phone numbers are skipped.
@@ -64,13 +75,15 @@ export async function seedDemoData(tenantId: string, container: Container): Prom
     for (const m of MEMBERS) {
       if (await sql.scalar(`SELECT 1 FROM users WHERE phone = $1`, [m.phone])) continue;
       const branchId = await sql.scalar<string>(`SELECT id FROM branches WHERE code = $1`, [m.branchCode]);
-      const { userId } = await container.services.members.createMember({
-        fullName: m.fullName,
-        phone: m.phone,
-        email: m.email,
-        password: DEMO_PASSWORD,
-        homeBranchId: branchId ?? undefined,
-      });
+      const { userId } = await daysAgo(m.joinedDaysAgo, () =>
+        container.services.members.createMember({
+          fullName: m.fullName,
+          phone: m.phone,
+          email: m.email,
+          password: DEMO_PASSWORD,
+          homeBranchId: branchId ?? undefined,
+        }),
+      );
       await sql.exec(`UPDATE members SET joined_at = now() - ($2 || ' days')::interval WHERE user_id = $1`, [userId, String(m.joinedDaysAgo)]);
       if (m.dp > 0 || m.marks > 0) {
         await container.services.points.award({

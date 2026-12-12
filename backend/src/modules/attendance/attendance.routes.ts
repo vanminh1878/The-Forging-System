@@ -7,8 +7,21 @@ import { validate } from '../../common/middlewares/validate.middleware';
 import { Role, RoleGroup } from '../../shared/roles';
 import type { AttendanceService } from './attendance.service';
 import type { AttendanceQueryService } from './attendance-query.service';
-import { bulkReviewBody, historyQuery, noteBody, reviewBody, workLogQuery } from './attendance.validation';
-import type { BulkReviewInput, ReviewInput } from './attendance.validation';
+import {
+  academyResultBody,
+  bulkAcademyBody,
+  bulkReviewBody,
+  historyQuery,
+  noteBody,
+  reviewBody,
+  workLogQuery,
+} from './attendance.validation';
+import type {
+  AcademyResultInput,
+  BulkAcademyInput,
+  BulkReviewInput,
+  ReviewInput,
+} from './attendance.validation';
 
 const sessionParams = z.object({ sessionId: z.string().uuid() });
 const params = sessionParams.extend({ memberId: z.string().uuid() });
@@ -79,6 +92,43 @@ export function attendanceRoutes(service: AttendanceService, queries: Attendance
     handle(async (req) =>
       ok(await service.reviewMany(authOf(req).userId, req.params.sessionId, req.body as BulkReviewInput)),
     ),
+  );
+
+  r.put(
+    '/coach/sessions/:sessionId/attendances/:memberId/academy-result',
+    requireRoles(...RoleGroup.COACHES),
+    validate({ params, body: academyResultBody }),
+    handle(async (req) =>
+      ok(
+        await service.recordAcademyResult(
+          authOf(req).userId,
+          req.params.sessionId,
+          req.params.memberId,
+          req.body as AcademyResultInput,
+        ),
+      ),
+    ),
+  );
+
+  r.post(
+    '/coach/sessions/:sessionId/academy-results/bulk',
+    requireRoles(...RoleGroup.COACHES),
+    validate({ params: sessionParams, body: bulkAcademyBody }),
+    handle(async (req) =>
+      ok(
+        await service.recordAcademyResults(
+          authOf(req).userId,
+          req.params.sessionId,
+          req.body as BulkAcademyInput,
+        ),
+      ),
+    ),
+  );
+
+  r.get(
+    '/coach/attitude-quota',
+    requireRoles(...RoleGroup.COACHES),
+    handle(async (req) => ok(await service.attitudeQuota(authOf(req).userId))),
   );
   return r;
 }

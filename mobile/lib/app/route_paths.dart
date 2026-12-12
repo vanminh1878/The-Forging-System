@@ -131,6 +131,16 @@ abstract final class AdminPaths {
   static const String settings = '/admin/settings';
   static const String classDetailPattern = '/admin/training/classes/:id';
   static String classDetail(String id) => '/admin/training/classes/$id';
+  static const String coursePattern = '/admin/training/courses/:courseId';
+  static String course(String courseId) => '/admin/training/courses/$courseId';
+  static const String lessonCreatePattern =
+      '/admin/training/courses/:courseId/lessons/create';
+  static String lessonCreate(String courseId) =>
+      '/admin/training/courses/$courseId/lessons/create';
+  static const String lessonEditPattern =
+      '/admin/training/courses/:courseId/lessons/:lessonNo/edit';
+  static String lessonEdit(String courseId, int lessonNo) =>
+      '/admin/training/courses/$courseId/lessons/$lessonNo/edit';
 
   // Pushed screens
   static const String branches = '/admin/settings/branches';
@@ -160,4 +170,10 @@ abstract final class AdminPaths {
       '/admin/challenges/:challengeId/edit';
   static String challengeEdit(String challengeId) =>
       '/admin/challenges/$challengeId/edit';
+  static const String notificationBroadcast = '/admin/notifications/broadcast';
+  static const String notificationTemplates = '/admin/notifications/templates';
+  static const String notificationTemplatePattern =
+      '/admin/notifications/templates/:event';
+  static String notificationTemplate(String eventType) =>
+      '$notificationTemplates/${Uri.encodeComponent(eventType)}';
 }
