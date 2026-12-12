@@ -46,6 +46,8 @@ export async function resetData(): Promise<void> {
   await client.connect();
   try {
     await client.query(`TRUNCATE users, branches, courses, package_types, rewards, notifications CASCADE`);
+    // Reward tiers are reference data from migration 0001: drop the ones tests added.
+    await client.query(`DELETE FROM reward_tiers WHERE code NOT IN ('FIELD_SUPPLIES','TRAINING_GEAR','FIGHTER_EQUIPMENT','BLACK_VAULT')`);
     // Restore the branches shipped with migration 0001.
     await client.query(`
       INSERT INTO branches (tenant_id, code, name, qr_prefix)

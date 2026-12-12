@@ -108,6 +108,18 @@ describe('GFT-01 Admin gift and tier APIs', () => {
     expect((await ctx.api.get(`${base}/tiers/FOREIGN_TIER`).set(bearer(token))).status).toBe(404);
   });
 
+  it('stores the gift cost price, defaulting to 0 and rejecting invalid amounts', async () => {
+    expect((await createReward()).costVnd).toBe(0);
+    const reward = await createReward({ costVnd: 75000 });
+    expect(reward.costVnd).toBe(75000);
+    const path = `${base}/rewards/${reward.id}`;
+    const updated = await ctx.api.patch(path).set(bearer(token)).send({ costVnd: 80000, reason: 'New supplier price' });
+    expect(updated.body.data.costVnd).toBe(80000);
+    for (const costVnd of [-1, 1.5, 2_147_483_648, '1000', null]) {
+      expect((await ctx.api.patch(path).set(bearer(token)).send({ costVnd, reason: 'Invalid cost' })).status).toBe(400);
+    }
+  });
+
   it('keeps existing redemption price snapshots unchanged', async () => {
     const reward = await createReward();
     const member = await registerMember(ctx.api);

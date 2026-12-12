@@ -231,8 +231,9 @@ export class RedemptionRepository {
   }) {
     return (await sql.one<RedemptionView>(
       `INSERT INTO redemptions
-      (id,tenant_id,redemption_code,member_id,reward_id,pickup_branch_id,marks_cost,idempotency_key,requested_at)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${orderColumns}`,
+      (id,tenant_id,redemption_code,member_id,reward_id,pickup_branch_id,marks_cost,idempotency_key,requested_at,
+      cost_vnd_snapshot)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,(SELECT cost_vnd FROM rewards WHERE id=$5)) RETURNING ${orderColumns}`,
       [
         input.id,
         db.currentTenantId(),
