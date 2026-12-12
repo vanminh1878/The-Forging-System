@@ -72,6 +72,13 @@ class _FakeDashboardRepository implements AdminDashboardRepository {
       _summary();
 }
 
+class _FailingDashboardRepository extends _FakeDashboardRepository {
+  @override
+  Future<DashboardSummary> summary(
+          {required String period, String? branchId}) async =>
+      throw Exception('offline');
+}
+
 void main() {
   test('maps dashboard summary and sends a reminder', () async {
     final dio = createApiDio(
@@ -169,5 +176,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('NGUY CƠ KHÔNG GIA HẠN'), findsOneWidget);
     expect(find.text('Nguyễn An'), findsOneWidget);
+  });
+
+  testWidgets('leaving before the summary loaded does not throw',
+      (tester) async {
+    await pumpHvp(tester, const Scaffold(body: AdminDashboardScreen()),
+        overrides: <Override>[
+          adminDashboardRepositoryProvider
+              .overrideWithValue(_FailingDashboardRepository())
+        ]);
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
   });
 }
