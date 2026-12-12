@@ -8,6 +8,7 @@ Trạng thái: ✅ đã có · ⬜ cần code. Gợi ý module = tên thư mục
 |---|---|---|
 | HV-01..04, COACH-01, ADM-01 | Đăng ký, đăng nhập/xuất, quên mật khẩu, hồ sơ, đăng nhập staff | `auth`, `members` |
 | HV-15..18, COACH-07 (một phần), ADM-09 | Fighter Record: hạng, điều kiện thiếu, sổ điểm, Rank Trial + duyệt | `ranks`, `points` |
+| RT-05..08 | Coach chấm và Admin duyệt Rank Trial trên app (xem `docs/RT_FE.md`) | mobile `rank_trial` |
 | HV-06, HV-25 (hạ tầng) | Trung tâm thông báo, push provider, template, broadcast | `notifications` |
 | ADM-02..04 (hạ tầng), ADM-07 | Bộ tham số cấu hình, mẫu thông báo | `settings`, `notifications` |
 | ADM-08, ADM-11 | Điều chỉnh điểm tay (đảo giao dịch), Audit Log | `points`, `audit` |

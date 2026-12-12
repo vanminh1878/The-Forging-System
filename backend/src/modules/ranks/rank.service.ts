@@ -410,6 +410,35 @@ export class RankService implements RankPort {
     return this.repo.listTrials(filter, limit);
   }
 
+  /**
+   * One page of the examiner queue, limited to the ranks the viewer's roles may see.
+   * Whoever has waited longest comes first.
+   */
+  async trialQueue(input: {
+    status?: string[];
+    approverRole?: RankTrialRow['approverRole'];
+    roles: readonly string[];
+    limit: number;
+    offset: number;
+  }): Promise<{ items: RankTrialRow[]; total: number }> {
+    const visible = this.approverRolesVisibleTo(input.roles);
+    const filter = {
+      status: input.status,
+      approverRoles: input.approverRole ? visible.filter((r) => r === input.approverRole) : visible,
+    };
+    const items = await this.repo.listTrials(filter, input.limit, input.offset, 'oldest');
+    return { items, total: await this.repo.countTrials(filter) };
+  }
+
+  /** A single request for the examiner detail screen, under the same visibility as the queue. */
+  async trialDetail(id: string, roles: readonly string[]): Promise<RankTrialRow> {
+    const trial = await this.repo.findTrialView(id);
+    if (!trial) throw notFound('Rank trial');
+    if (!this.approverRolesVisibleTo(roles).includes(trial.approverRole))
+      throw forbidden('Bạn không có quyền xem Rank Trial của hạng này.');
+    return trial;
+  }
+
   /** Approver roles whose requests a user may see in their queue. */
   approverRolesVisibleTo(roles: readonly string[]): string[] {
     if (roles.includes('ADMIN') || roles.includes('SUPER_ADMIN')) return ['COACH', 'HEAD_COACH', 'ADMIN'];

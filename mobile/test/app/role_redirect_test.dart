@@ -56,6 +56,13 @@ void main() {
       expect(redirectFor(_in(AppRole.student), StudentPaths.fighterRecord), isNull);
       expect(redirectFor(_in(AppRole.student), StudentPaths.lesson('42')), isNull);
       expect(redirectFor(_in(AppRole.coach), CoachPaths.rankTrial), isNull);
+      expect(
+          redirectFor(_in(AppRole.coach), CoachPaths.rankTrialDetail('t1')), isNull);
+      expect(redirectFor(_in(AppRole.admin), AdminPaths.rankTrials), isNull);
+      expect(
+          redirectFor(_in(AppRole.admin), AdminPaths.rankTrialDetail('t1')), isNull);
+      expect(redirectFor(_in(AppRole.student), AdminPaths.rankTrials),
+          StudentPaths.home);
     });
 
     test('another role area is blocked', () {

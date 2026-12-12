@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/design/hvp_icons.dart';
-import '../../core/widgets/coming_soon_page.dart';
 import '../../features/auth/domain/auth_user.dart';
 import '../../features/class_admin/presentation/screens/class_detail_screen.dart';
 import '../../features/class_admin/presentation/screens/coach_classes_screen.dart';
@@ -13,6 +12,9 @@ import '../../features/coach_challenges/presentation/challenge_review_tab.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/notifications/presentation/notification_target.dart';
 import '../../features/notifications/presentation/widgets/notification_bell.dart';
+import '../../features/rank_trial/domain/rank_trial.dart';
+import '../../features/rank_trial/presentation/screens/rank_trial_detail_screen.dart';
+import '../../features/rank_trial/presentation/screens/rank_trial_queue_screen.dart';
 import '../route_paths.dart';
 import '../shell/shell_tab.dart';
 
@@ -51,13 +53,8 @@ List<RouteBase> coachRoutes() => <RouteBase>[
             label: 'Rank Trial',
             icon: HvpIcons.trophyBold,
             activeIcon: HvpIcons.trophy,
-            builder: (_) => const ComingSoonPage(
-              title: 'Rank Trial',
-              owner: 'feature: coach_rank_trial',
-              icon: HvpIcons.trophy,
-              description:
-                  'Hàng chờ chấm Rank Trial (POST /rank-trials/:id/decision).',
-            ),
+            builder: (_) =>
+                const RankTrialQueueScreen(audience: RankTrialAudience.coach),
           ),
           ShellTab(
             path: CoachPaths.history,
@@ -74,6 +71,12 @@ List<RouteBase> coachRoutes() => <RouteBase>[
           sessionId: state.pathParameters['id']!,
           date: state.uri.queryParameters['date'],
         ),
+      ),
+      GoRoute(
+        path: CoachPaths.rankTrialDetailPattern,
+        builder: (context, state) => RankTrialDetailScreen(
+            trialId: state.pathParameters['id']!,
+            audience: RankTrialAudience.coach),
       ),
       GoRoute(
         path: CoachPaths.classDetailPattern,

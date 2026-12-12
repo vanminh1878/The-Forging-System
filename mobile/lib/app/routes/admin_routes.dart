@@ -30,6 +30,9 @@ import '../../features/notifications_admin/presentation/screens/admin_notificati
 import '../../features/notifications_admin/presentation/screens/broadcast_screen.dart';
 import '../../features/notifications_admin/presentation/screens/template_edit_screen.dart';
 import '../../features/notifications_admin/presentation/screens/template_list_screen.dart';
+import '../../features/rank_trial/domain/rank_trial.dart';
+import '../../features/rank_trial/presentation/screens/rank_trial_detail_screen.dart';
+import '../../features/rank_trial/presentation/screens/rank_trial_queue_screen.dart';
 import '../../features/staff/presentation/screens/staff_directory_screen.dart';
 import '../route_paths.dart';
 import '../shell/shell_tab.dart';
@@ -105,6 +108,17 @@ List<RouteBase> adminRoutes() => <RouteBase>[
       GoRoute(
         path: AdminPaths.rankConfiguration,
         builder: (context, state) => const RankConfigurationScreen(),
+      ),
+      GoRoute(
+        path: AdminPaths.rankTrials,
+        builder: (context, state) =>
+            const RankTrialQueueScreen(audience: RankTrialAudience.admin),
+      ),
+      GoRoute(
+        path: AdminPaths.rankTrialDetailPattern,
+        builder: (context, state) => RankTrialDetailScreen(
+            trialId: state.pathParameters['id']!,
+            audience: RankTrialAudience.admin),
       ),
       GoRoute(
         path: AdminPaths.classDetailPattern,

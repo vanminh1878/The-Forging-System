@@ -20,6 +20,10 @@ class HvpSpotlight extends StatelessWidget {
   static const double designHeight = 126;
   static const double frameTop = 30;
 
+  /// The oval pool of light, in design space: what a caller wants lit goes
+  /// inside it. Keep in step with the painter below.
+  static const Rect pool = Rect.fromLTRB(44, 42, 296, 118);
+
   @override
   Widget build(BuildContext context) {
     final c = context.hvp;
