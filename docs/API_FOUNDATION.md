@@ -63,7 +63,8 @@ Học viên `INACTIVE` nhận **403 `ACCOUNT_INACTIVE`** ở `/auth/login` (sau 
 | GET | `/me/rank`, `/me/badges`, `/me/rank-history`, `/me/rank-trials` | M |
 | POST | `/me/rank-trials` (yêu cầu Rank Trial) | M |
 | GET | `/ranks` | đăng nhập |
-| GET | `/rank-trials?status=OPEN|ALL` | CS |
+| GET | `/rank-trials?status=OPEN|ALL&approverRole=COACH|HEAD_COACH|ADMIN&page=&limit=` (phân trang, mặc định 20, tối đa 100; `meta {page, limit, total, totalPages}`; chỉ trả hạng vai trò được xem) | CS |
+| GET | `/rank-trials/:id` (một yêu cầu; 403 nếu hạng ngoài quyền xem, 404 nếu không có) | CS |
 | POST | `/rank-trials/:id/decision` `{result: PASS|FAIL, note}` | CS (hạng do ADMIN duyệt: coach chỉ đề xuất) |
 
 ## Thông báo

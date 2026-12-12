@@ -32,6 +32,29 @@ export interface RankTrialRow {
   targetRankOrder?: number;
 }
 
+export interface TrialFilter {
+  status?: string[];
+  approverRoles?: string[];
+  memberId?: string;
+}
+
+/** A trial request with the learner and target rank names the screens show. */
+const TRIAL_VIEW = `SELECT t.*, u.full_name AS member_name, r.name_en AS target_rank_name, r.rank_order AS target_rank_order
+         FROM rank_trial_requests t
+         JOIN users u ON u.id = t.member_id
+         JOIN ranks r ON r.id = t.target_rank_id`;
+
+/** Shared by the page query and its count. An empty `approverRoles` matches nothing. */
+const TRIAL_FILTER = `($1::text[] IS NULL OR t.status = ANY($1))
+          AND ($2::text[] IS NULL OR t.approver_role = ANY($2))
+          AND ($3::uuid IS NULL OR t.member_id = $3)`;
+
+const trialFilterParams = (filter: TrialFilter) => [
+  filter.status ?? null,
+  filter.approverRoles ?? null,
+  filter.memberId ?? null,
+];
+
 /** Standing of the member at the moment a rank was earned (null on older rows, the initial badge and demotions). */
 export interface RankChangeSnapshot {
   dp: number;
@@ -234,21 +257,25 @@ export class RankRepository {
     );
   }
 
-  listTrials(
-    filter: { status?: string[]; approverRoles?: string[]; memberId?: string },
-    limit: number,
-  ): Promise<RankTrialRow[]> {
+  listTrials(filter: TrialFilter, limit: number, offset = 0): Promise<RankTrialRow[]> {
     return sql.many<RankTrialRow>(
-      `SELECT t.*, u.full_name AS member_name, r.name_en AS target_rank_name, r.rank_order AS target_rank_order
-         FROM rank_trial_requests t
-         JOIN users u ON u.id = t.member_id
-         JOIN ranks r ON r.id = t.target_rank_id
-        WHERE ($1::text[] IS NULL OR t.status = ANY($1))
-          AND ($2::text[] IS NULL OR t.approver_role = ANY($2))
-          AND ($3::uuid IS NULL OR t.member_id = $3)
-        ORDER BY t.requested_at DESC LIMIT $4`,
-      [filter.status ?? null, filter.approverRoles ?? null, filter.memberId ?? null, limit],
+      `${TRIAL_VIEW}
+        WHERE ${TRIAL_FILTER}
+        ORDER BY t.requested_at DESC, t.id DESC LIMIT $4 OFFSET $5`,
+      [...trialFilterParams(filter), limit, offset],
     );
+  }
+
+  async countTrials(filter: TrialFilter): Promise<number> {
+    const row = await sql.one<{ total: number }>(
+      `SELECT count(*)::int AS total FROM rank_trial_requests t WHERE ${TRIAL_FILTER}`,
+      trialFilterParams(filter),
+    );
+    return row!.total;
+  }
+
+  findTrialView(id: string): Promise<RankTrialRow | null> {
+    return sql.one<RankTrialRow>(`${TRIAL_VIEW} WHERE t.id = $1`, [id]);
   }
 
   async courseNames(ids: string[]): Promise<Map<string, string>> {

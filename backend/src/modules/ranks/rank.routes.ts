@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { authOf, created, handle, ok } from '../../common/http/handler';
+import { pageMeta, paginationQuery, toPage } from '../../common/http/pagination';
 import { requireAuth, requireRoles } from '../../common/middlewares/auth.middleware';
 import { validate } from '../../common/middlewares/validate.middleware';
 import { Role, RoleGroup } from '../../shared/roles';
@@ -12,7 +13,10 @@ const decisionBody = z.object({
   note: z.string().trim().max(500).optional(),
 });
 const idParam = z.object({ id: z.string().uuid() });
-const queueQuery = z.object({ status: z.enum(['OPEN', 'ALL']).default('OPEN') });
+const queueQuery = paginationQuery.extend({
+  status: z.enum(['OPEN', 'ALL']).default('OPEN'),
+  approverRole: z.enum(['COACH', 'HEAD_COACH', 'ADMIN']).optional(),
+});
 const rankConfigBody = z.object({
   minActiveMonths: z.number().int().min(0).max(120),
   requiresTrial: z.boolean(),
@@ -89,13 +93,23 @@ export function rankRoutes(service: RankService, directory: UserDirectory): Rout
     requireRoles(...RoleGroup.COACHING_STAFF),
     validate({ query: queueQuery }),
     handle(async (req) => {
-      const { roles } = authOf(req);
-      const status =
-        (req.query as unknown as { status: string }).status === 'OPEN' ? ['PENDING', 'SCHEDULED'] : undefined;
-      return ok(
-        await service.listTrials({ status, approverRoles: service.approverRolesVisibleTo(roles) }, 100),
-      );
+      const q = req.query as unknown as z.infer<typeof queueQuery>;
+      const page = toPage(q);
+      const { items, total } = await service.trialQueue({
+        status: q.status === 'OPEN' ? ['PENDING', 'SCHEDULED'] : undefined,
+        approverRole: q.approverRole,
+        roles: authOf(req).roles,
+        limit: page.limit,
+        offset: page.offset,
+      });
+      return ok(items, pageMeta(page, total));
     }),
+  );
+  r.get(
+    '/rank-trials/:id',
+    requireRoles(...RoleGroup.COACHING_STAFF),
+    validate({ params: idParam }),
+    handle(async (req) => ok(await service.trialDetail(req.params.id, authOf(req).roles))),
   );
   r.post(
     '/rank-trials/:id/decision',
