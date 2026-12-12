@@ -42,16 +42,13 @@ class RankTrialPromotedView extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Column(
                     children: <Widget>[
+                      const _Title(),
+                      const SizedBox(height: 16),
                       RankBadge(
                         rankOrder: trial.targetRankOrder,
                         size: 150,
                       ),
                       const SizedBox(height: 16),
-                      const IconLabel(
-                        icon: HvpIcons.celebration,
-                        label: 'CHÚC MỪNG',
-                      ),
-                      const _Title(),
                       IconLabel(
                         icon: HvpIcons.medal,
                         iconColor: palette.mid,

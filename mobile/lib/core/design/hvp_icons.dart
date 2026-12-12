@@ -159,7 +159,6 @@ abstract final class HvpIcons {
   static const IconData rankUp = Icons.keyboard_double_arrow_right;
   static const IconData grading = Icons.edit_note;
   static const IconData verified = Icons.verified;
-  static const IconData celebration = Icons.celebration;
   static const IconData trendingUp = Icons.trending_up;
 
   /// One icon per rank order (1..7).
