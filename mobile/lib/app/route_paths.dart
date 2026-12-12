@@ -154,4 +154,10 @@ abstract final class AdminPaths {
       '/admin/challenges/:challengeId/edit';
   static String challengeEdit(String challengeId) =>
       '/admin/challenges/$challengeId/edit';
+  static const String notificationBroadcast = '/admin/notifications/broadcast';
+  static const String notificationTemplates = '/admin/notifications/templates';
+  static const String notificationTemplatePattern =
+      '/admin/notifications/templates/:event';
+  static String notificationTemplate(String eventType) =>
+      '$notificationTemplates/${Uri.encodeComponent(eventType)}';
 }
