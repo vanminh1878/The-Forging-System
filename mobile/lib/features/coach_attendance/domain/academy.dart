@@ -148,10 +148,10 @@ class AttitudeQuota {
   /// Why no grant is possible, or null when there is still one.
   String? get exhaustedMessage {
     if (day.remaining <= 0) {
-      return 'Bạn đã hết lượt trao thái độ hôm nay: đánh giá vẫn được lưu nhưng không thưởng được.';
+      return 'Bạn đã hết lượt thưởng điểm thái độ hôm nay: đánh giá vẫn được lưu nhưng không thưởng được.';
     }
     if (month.remaining <= 0) {
-      return 'Bạn đã hết lượt trao thái độ trong tháng: đánh giá vẫn được lưu nhưng không thưởng được.';
+      return 'Bạn đã hết lượt thưởng điểm thái độ trong tháng: đánh giá vẫn được lưu nhưng không thưởng được.';
     }
     return null;
   }

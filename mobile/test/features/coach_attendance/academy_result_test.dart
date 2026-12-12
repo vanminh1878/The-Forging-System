@@ -313,8 +313,8 @@ void main() {
           month: QuotaPart(limit: 120, used: 50, remaining: 70),
         );
       await openReview(tester, repo);
-      expect(
-          find.textContaining('hết lượt trao thái độ hôm nay'), findsOneWidget);
+      expect(find.textContaining('hết lượt thưởng điểm thái độ hôm nay'),
+          findsOneWidget);
       final toggle = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
       expect(toggle.onChanged, isNull);
       expect(toggle.value, isFalse);
