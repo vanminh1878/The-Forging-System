@@ -77,25 +77,25 @@ export class DashboardRepository {
            (SELECT COALESCE(sum(marks_amount) FILTER (WHERE marks_amount > 0),0)::int FROM scoped_points) AS marks_issued,
            (SELECT COALESCE(-sum(marks_amount) FILTER (WHERE source='ARMORY_REDEEM'),0)::int FROM scoped_points) AS marks_redeemed,
             (SELECT COALESCE(sum(m.marks_balance),0)::int FROM members m JOIN scoped_members sm ON sm.user_id=m.user_id) AS marks_circulating,
-            (SELECT COALESCE(sum(rw.cost_vnd),0)::int FROM redemptions d JOIN rewards rw ON rw.id=d.reward_id WHERE d.status='DELIVERED' AND d.decided_at >= $1 AND d.decided_at < $2 AND ($5::uuid IS NULL OR d.pickup_branch_id=$5)) AS gift_cost_vnd,
+            (SELECT COALESCE(sum(d.cost_vnd_snapshot),0)::int FROM redemptions d WHERE d.status='DELIVERED' AND d.decided_at >= $1 AND d.decided_at < $2 AND ($5::uuid IS NULL OR d.pickup_branch_id=$5)) AS gift_cost_vnd,
            (SELECT count(*)::int FROM renewal_requests WHERE status='COMPLETED' AND handled_at >= $1 AND handled_at < $2) AS renewals_completed,
            (SELECT count(*)::int FROM renewal_requests WHERE created_at >= $1 AND created_at < $2) AS renewal_requests,
-            (SELECT count(DISTINCT returning.member_id)::int
-               FROM scoped_attendance returning
+            (SELECT count(DISTINCT comeback.member_id)::int
+               FROM scoped_attendance comeback
               WHERE EXISTS (
                 SELECT 1 FROM attendances earlier
                   JOIN sessions earlier_session ON earlier_session.id=earlier.session_id
-                 WHERE earlier.member_id=returning.member_id
+                 WHERE earlier.member_id=comeback.member_id
                    AND earlier.attendance_status='CONFIRMED_PASS'
-                   AND earlier_session.starts_at <= returning.starts_at - interval '14 days'
+                   AND earlier_session.starts_at <= comeback.starts_at - interval '14 days'
               )
                 AND NOT EXISTS (
                   SELECT 1 FROM attendances recent
                     JOIN sessions recent_session ON recent_session.id=recent.session_id
-                   WHERE recent.member_id=returning.member_id
+                   WHERE recent.member_id=comeback.member_id
                      AND recent.attendance_status='CONFIRMED_PASS'
-                     AND recent_session.starts_at > returning.starts_at - interval '14 days'
-                     AND recent_session.starts_at < returning.starts_at
+                     AND recent_session.starts_at > comeback.starts_at - interval '14 days'
+                     AND recent_session.starts_at < comeback.starts_at
                 )) AS comebacks,
             (SELECT count(*)::int FROM redemptions WHERE status IN ('PENDING_PICKUP','READY_PICKUP') AND requested_at >= $1 AND requested_at < $2 AND ($5::uuid IS NULL OR pickup_branch_id=$5)) AS pending_redemptions,
             (SELECT count(*)::int FROM redemptions WHERE status='DELIVERED' AND decided_at >= $1 AND decided_at < $2 AND ($5::uuid IS NULL OR pickup_branch_id=$5)) AS delivered_redemptions,

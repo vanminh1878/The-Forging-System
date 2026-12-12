@@ -38,6 +38,8 @@ describe('ARM-01 learner catalogue APIs', () => {
 
   it('returns only active on-sale rewards, ordered by tier and price, with stock and conditions', async () => {
     const result = await ctx.api.get('/api/v1/armory/rewards').set(bearer(token));
+    // The cost price is for admins only.
+    for (const reward of result.body.data) expect(reward).not.toHaveProperty('costVnd');
     expect(result.status).toBe(200);
     expect(result.body.data.map((reward: { sku: string }) => reward.sku)).toEqual(['WATER', 'EMPTY', 'STARTED', 'WRAPS', 'UNGROUPED']);
     expect(result.body.data.find((reward: { sku: string }) => reward.sku === 'EMPTY')).toMatchObject({ stock: 0, inStock: false, tierName: 'FIELD SUPPLIES' });

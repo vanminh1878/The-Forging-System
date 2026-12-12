@@ -60,6 +60,50 @@ describe('admin dashboard', () => {
     expect(res.body.data).toContainEqual(expect.objectContaining({ memberId, fullName: 'Rủi ro Dashboard' }));
   });
 
+  it('reports gift cost from the price at redemption time, for delivered orders only', async () => {
+    resetClock(); // the delivery date is stamped by the database clock
+    await ctx.tx(() =>
+      ctx.services.points.award({ memberId, source: 'OPENING', marks: 300, note: 'Ví thử' }),
+    );
+    const branchId = await ctx.tx(() => sql.scalar<string>(`SELECT id FROM branches WHERE code='Q1'`));
+    const reward = await ctx.api
+      .post('/api/v1/admin/armory/rewards')
+      .set(bearer(adminToken))
+      .send({ sku: 'DASH-COST', name: 'Quà tính giá vốn', marksCost: 100, costVnd: 75000, stock: 3 });
+    expect(reward.status).toBe(201);
+    const rewardId = reward.body.data.id as string;
+    const redeem = async () => {
+      const res = await ctx.api
+        .post('/api/v1/armory/redemptions')
+        .set(bearer(memberToken))
+        .send({ rewardId, pickupBranchId: branchId });
+      expect(res.status).toBe(201);
+      return res.body.data.redemption.id as string;
+    };
+    const delivered = await redeem();
+    await redeem(); // stays pending: not a cost yet
+
+    await ctx.api
+      .patch(`/api/v1/admin/armory/rewards/${rewardId}`)
+      .set(bearer(adminToken))
+      .send({ costVnd: 90000, reason: 'Giá nhập mới' })
+      .expect(200);
+    for (const step of ['approve', 'deliver']) {
+      await ctx.api
+        .post(`/api/v1/staff/armory/redemptions/${delivered}/${step}`)
+        .set(bearer(adminToken))
+        .send({})
+        .expect(200);
+    }
+
+    const res = await ctx.api
+      .get('/api/v1/admin/dashboard')
+      .query({ period: 'MONTH' })
+      .set(bearer(adminToken));
+    expect(res.status).toBe(200);
+    expect(res.body.data.marks.giftCostVnd).toBe(75000);
+  });
+
   it('sends one auditable personal reminder per risk member per day', async () => {
     const path = `/api/v1/admin/dashboard/risks/${memberId}/remind`;
     expect((await ctx.api.post(path).set(bearer(memberToken))).status).toBe(403);

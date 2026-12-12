@@ -7,8 +7,8 @@
 # GFT-01 — Admin tạo/sửa quà và tầng Armory
 
 Nhánh triển khai: `feature/GFT-01-Armory-Gift`. Một task/commit riêng.
-Theo schema backend v3: giá nhập trực tiếp bằng `marks_cost`, tồn kho theo `stock`; không có cost VNĐ/coefficient/reserved stock của DB draft cũ.
-Không cần migration mới. Module Admin tách thành `admin-armory.*`, độc lập với module catalog học viên ARM-01.
+Theo schema backend v3: giá đổi nhập trực tiếp bằng `marks_cost`, tồn kho theo `stock`; không có coefficient/reserved stock của DB draft cũ.
+Giá vốn `costVnd` theo đặc tả v1.0: chỉ admin thấy; migration `0021_reward_cost_vnd.sql` thêm `rewards.cost_vnd` và `redemptions.cost_vnd_snapshot`. Module Admin tách thành `admin-armory.*`, độc lập với module catalog học viên ARM-01.
 
 ## API
 
@@ -61,6 +61,7 @@ POST body:
   "imageUrl": null,
   "tierCode": "CLUB_GEAR",
   "marksCost": 220,
+  "costVnd": 75000,
   "stock": 10,
   "perMemberLimit": 1,
   "limitPeriod": "MONTH",
@@ -77,6 +78,7 @@ POST body:
 | sku | Bắt buộc, uppercase/trim, 2–80 ký tự A-Z/0-9/./_/-; không sửa SKU qua PATCH |
 | name | Bắt buộc, trim, 2–150 ký tự |
 | marksCost | Bắt buộc, integer 1–2147483647 |
+| costVnd | Giá vốn (đồng), integer 0–2147483647, mặc định 0; không trả cho học viên |
 | stock | Integer 0–2147483647, mặc định 0; đây là giá trị tồn đích, không phải delta |
 | description | Null hoặc tối đa 2000 ký tự, mặc định null |
 | imageUrl | Null hoặc URL HTTP(S), tối đa 2000 ký tự |
@@ -104,6 +106,7 @@ POST trả 201 `{data:object}`, GET/PATCH trả 200; list reward thêm `meta:{pa
 - No-op không update timestamp, không tạo audit/movement trùng.
 - Khóa row khi sửa quà/tầng; concurrent stock edits được audit theo đúng before/after đã lock.
 - Không sửa đơn đổi quà, Marks, ledger hoặc snapshot marks_cost của đơn đã tạo khi đổi giá catalog.
+- Đơn đổi quà chụp giá vốn tại lúc đặt (`cost_vnd_snapshot`). Dashboard cộng giá vốn từ bản chụp của các đơn `DELIVERED`, nên đổi giá vốn không làm đổi báo cáo cũ. Đơn tạo trước migration 0021 tính là 0.
 
 ## Lỗi
 
