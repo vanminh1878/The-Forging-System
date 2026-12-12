@@ -21,8 +21,11 @@ import '../../features/reception_memberships/presentation/screens/admin_renewal_
 import '../../features/admin_challenges/presentation/admin_challenge_form_screen.dart';
 import '../../features/admin_challenges/presentation/admin_challenges_screen.dart';
 import '../../features/admin_dashboard/presentation/admin_dashboard_screen.dart';
-import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/notifications/presentation/widgets/notification_bell.dart';
+import '../../features/notifications_admin/presentation/screens/admin_notifications_tab.dart';
+import '../../features/notifications_admin/presentation/screens/broadcast_screen.dart';
+import '../../features/notifications_admin/presentation/screens/template_edit_screen.dart';
+import '../../features/notifications_admin/presentation/screens/template_list_screen.dart';
 import '../../features/staff/presentation/screens/staff_directory_screen.dart';
 import '../route_paths.dart';
 import '../shell/shell_tab.dart';
@@ -72,10 +75,7 @@ List<RouteBase> adminRoutes() => <RouteBase>[
             label: 'Thông báo',
             icon: HvpIcons.megaphone,
             activeIcon: HvpIcons.megaphoneFill,
-            builder: (_) => const NotificationsScreen(
-                enableTargets: false,
-                enableIndividualRead: false,
-                embedded: true),
+            builder: (_) => const AdminNotificationsTab(),
           ),
           ShellTab(
             path: AdminPaths.settings,
@@ -159,5 +159,18 @@ List<RouteBase> adminRoutes() => <RouteBase>[
         builder: (context, state) => AdminChallengeFormScreen(
           challengeId: state.pathParameters['challengeId'],
         ),
+      ),
+      GoRoute(
+        path: AdminPaths.notificationBroadcast,
+        builder: (context, state) => const BroadcastScreen(),
+      ),
+      GoRoute(
+        path: AdminPaths.notificationTemplates,
+        builder: (context, state) => const TemplateListScreen(),
+      ),
+      GoRoute(
+        path: AdminPaths.notificationTemplatePattern,
+        builder: (context, state) =>
+            TemplateEditScreen(eventType: state.pathParameters['event']!),
       ),
     ];
