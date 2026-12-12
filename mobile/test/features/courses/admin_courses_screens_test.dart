@@ -432,6 +432,25 @@ void main() {
       expect(find.text('HOME'), findsOneWidget);
     });
 
+    testWidgets(
+        'on a short screen, saving shows the error of a field scrolled away',
+        (tester) async {
+      final admin = FakeAdmin();
+      await _pumpForm(tester, create, admin: admin);
+      tester.view.physicalSize = const Size(390 * 3, 640 * 3);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byType(Switch).first);
+      await tester.tap(find.byType(Switch).first);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+          find.widgetWithText(HvpButton, 'THÊM BÀI HỌC'), 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      await _tapButton(tester, 'Thêm bài học');
+      expect(admin.calls, isEmpty);
+      expect(find.text('Nhập tên bài học.').hitTestable(), findsOneWidget);
+    });
+
     testWidgets('choosing the number by hand needs a valid number and sends it',
         (tester) async {
       final admin = FakeAdmin();

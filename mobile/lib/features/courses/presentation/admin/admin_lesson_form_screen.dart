@@ -184,7 +184,7 @@ class _LessonFormState extends ConsumerState<_LessonForm> {
       _error = null;
     });
     _form.currentState?.validate();
-    final valid = focusFirstInvalid(<(FocusNode, String? Function())>[
+    final checks = <(FocusNode, String? Function())>[
       (_titleNode, () => validateLessonTitle(_title.text)),
       if (!_editing && !_autoNumber)
         (_lessonNoNode, () => _validateLessonNo(_lessonNo.text)),
@@ -192,8 +192,16 @@ class _LessonFormState extends ConsumerState<_LessonForm> {
       (_weekNode, () => validateLessonWeek(_week.text)),
       (_objectivesNode, () => validateLessonObjectives(_objectives.text)),
       (_drillsNode, () => validateLessonDrills(_drills.text)),
-    ]);
-    if (!valid) return;
+    ];
+    if (!focusFirstInvalid(checks)) {
+      // Focusing alone does not scroll when that field already has the focus.
+      final field = checks.firstWhere((c) => c.$2() != null).$1.context;
+      if (field != null) {
+        await Scrollable.ensureVisible(field,
+            alignment: 0.1, duration: const Duration(milliseconds: 200));
+      }
+      return;
+    }
 
     final input = _input();
     final repository = ref.read(courseAdminRepositoryProvider);
@@ -239,154 +247,160 @@ class _LessonFormState extends ConsumerState<_LessonForm> {
     return Form(
       key: _form,
       autovalidateMode: AutovalidateMode.onUserInteraction,
-      child: ListView(
+      // Not a ListView: it drops fields scrolled out of view, and a dropped
+      // field is neither validated nor able to take focus on submit.
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, HvpLayout.navClearance),
-        children: <Widget>[
-          if (_error != null) ...<Widget>[
-            InlineBanner(message: _error!),
-            const SizedBox(height: 12),
-          ],
-          HvpTextField(
-            label: 'Tên bài học',
-            required: true,
-            controller: _title,
-            focusNode: _titleNode,
-            autofocus: true,
-            maxLength: LessonLimits.titleMax,
-            enabled: !_saving,
-            textInputAction: TextInputAction.next,
-            onSubmitted: (_) => _subtitleNode.requestFocus(),
-            validator: _gate(_titleNode, validateLessonTitle),
-          ),
-          const SizedBox(height: 14),
-          if (_editing)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Text(
-                  'Số bài: ${widget.initial!.summary.lessonNo} (không thể đổi)',
-                  style: t.bodySmall),
-            )
-          else ...<Widget>[
-            Material(
-              type: MaterialType.transparency,
-              child: SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('Tự đánh số tiếp theo', style: t.body),
-                subtitle: Text(
-                    'Tắt để chọn số bài, ví dụ khôi phục số của một bài đã xóa.',
-                    style: t.caption),
-                value: _autoNumber,
-                activeThumbColor: context.hvp.gold,
-                onChanged:
-                    _saving ? null : (v) => setState(() => _autoNumber = v),
-              ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (_error != null) ...<Widget>[
+              InlineBanner(message: _error!),
+              const SizedBox(height: 12),
+            ],
+            HvpTextField(
+              label: 'Tên bài học',
+              required: true,
+              controller: _title,
+              focusNode: _titleNode,
+              autofocus: true,
+              maxLength: LessonLimits.titleMax,
+              enabled: !_saving,
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) => _subtitleNode.requestFocus(),
+              validator: _gate(_titleNode, validateLessonTitle),
             ),
-            if (!_autoNumber) ...<Widget>[
-              HvpTextField(
-                label: 'Số bài',
-                required: true,
-                controller: _lessonNo,
-                focusNode: _lessonNoNode,
-                maxLength: 3,
-                enabled: !_saving,
-                keyboardType: TextInputType.number,
-                inputFormatters: <TextInputFormatter>[
-                  FilteringTextInputFormatter.digitsOnly
-                ],
-                textInputAction: TextInputAction.next,
-                onChanged: (_) {
-                  if (_lessonNoError != null) {
-                    setState(() => _lessonNoError = null);
-                  }
-                },
-                validator: _gate(_lessonNoNode, _validateLessonNo),
+            const SizedBox(height: 14),
+            if (_editing)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Text(
+                    'Số bài: ${widget.initial!.summary.lessonNo} (không thể đổi)',
+                    style: t.bodySmall),
+              )
+            else ...<Widget>[
+              Material(
+                type: MaterialType.transparency,
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('Tự đánh số tiếp theo', style: t.body),
+                  subtitle: Text(
+                      'Tắt để chọn số bài, ví dụ khôi phục số của một bài đã xóa.',
+                      style: t.caption),
+                  value: _autoNumber,
+                  activeThumbColor: context.hvp.gold,
+                  onChanged:
+                      _saving ? null : (v) => setState(() => _autoNumber = v),
+                ),
               ),
-              const SizedBox(height: 14),
+              if (!_autoNumber) ...<Widget>[
+                HvpTextField(
+                  label: 'Số bài',
+                  required: true,
+                  controller: _lessonNo,
+                  focusNode: _lessonNoNode,
+                  maxLength: 3,
+                  enabled: !_saving,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: <TextInputFormatter>[
+                    FilteringTextInputFormatter.digitsOnly
+                  ],
+                  textInputAction: TextInputAction.next,
+                  onChanged: (_) {
+                    if (_lessonNoError != null) {
+                      setState(() => _lessonNoError = null);
+                    }
+                  },
+                  validator: _gate(_lessonNoNode, _validateLessonNo),
+                ),
+                const SizedBox(height: 14),
+              ],
             ],
+            HvpTextField(
+              label: 'Phụ đề',
+              controller: _subtitle,
+              focusNode: _subtitleNode,
+              maxLength: LessonLimits.subtitleMax,
+              enabled: !_saving,
+              textInputAction: TextInputAction.next,
+              validator: _gate(_subtitleNode, validateLessonSubtitle),
+            ),
+            const SizedBox(height: 14),
+            HvpTextField(
+              label: 'Tuần',
+              helper:
+                  'Từ ${LessonLimits.weekMin} đến ${LessonLimits.weekMax}. Bỏ trống nếu chưa xếp tuần.',
+              controller: _week,
+              focusNode: _weekNode,
+              maxLength: 2,
+              enabled: !_saving,
+              keyboardType: TextInputType.number,
+              inputFormatters: <TextInputFormatter>[
+                FilteringTextInputFormatter.digitsOnly
+              ],
+              textInputAction: TextInputAction.next,
+              validator: _gate(_weekNode, validateLessonWeek),
+            ),
+            const SizedBox(height: 14),
+            HvpTextField(
+              label: 'Mục tiêu',
+              controller: _objectives,
+              focusNode: _objectivesNode,
+              maxLength: LessonLimits.objectivesMax,
+              maxLines: 4,
+              enabled: !_saving,
+              keyboardType: TextInputType.multiline,
+              validator: _gate(_objectivesNode, validateLessonObjectives),
+            ),
+            const SizedBox(height: 14),
+            HvpTextField(
+              label: 'Giáo án buổi tập',
+              helper: 'Mỗi dòng là một bước của buổi tập.',
+              controller: _drills,
+              focusNode: _drillsNode,
+              maxLength: LessonLimits.drillsMax,
+              maxLines: 8,
+              enabled: !_saving,
+              keyboardType: TextInputType.multiline,
+              validator: _gate(_drillsNode, validateLessonDrills),
+            ),
+            const SizedBox(height: 8),
+            _SwitchRow(
+              label: 'Bài kiểm tra',
+              value: _isAssessment,
+              onChanged:
+                  _saving ? null : (v) => setState(() => _isAssessment = v),
+            ),
+            _SwitchRow(
+              label: 'Bài tốt nghiệp',
+              value: _isGraduation,
+              onChanged:
+                  _saving ? null : (v) => setState(() => _isGraduation = v),
+            ),
+            _SwitchRow(
+              label: 'Bài nâng cao',
+              hint: 'Ẩn với học viên đang học gói 1 tháng.',
+              value: _isAdvanced,
+              onChanged:
+                  _saving ? null : (v) => setState(() => _isAdvanced = v),
+            ),
+            const SizedBox(height: 20),
+            HvpButton.primary(
+              label: _saving
+                  ? 'Đang xử lý…'
+                  : (_editing ? 'Lưu thay đổi' : 'Thêm bài học'),
+              expand: true,
+              loading: _saving,
+              onPressed: _saving ? null : _save,
+            ),
+            const SizedBox(height: 10),
+            HvpButton.secondary(
+              label: 'Hủy',
+              expand: true,
+              onPressed: _saving ? null : () => context.pop(),
+            ),
           ],
-          HvpTextField(
-            label: 'Phụ đề',
-            controller: _subtitle,
-            focusNode: _subtitleNode,
-            maxLength: LessonLimits.subtitleMax,
-            enabled: !_saving,
-            textInputAction: TextInputAction.next,
-            validator: _gate(_subtitleNode, validateLessonSubtitle),
-          ),
-          const SizedBox(height: 14),
-          HvpTextField(
-            label: 'Tuần',
-            helper:
-                'Từ ${LessonLimits.weekMin} đến ${LessonLimits.weekMax}. Bỏ trống nếu chưa xếp tuần.',
-            controller: _week,
-            focusNode: _weekNode,
-            maxLength: 2,
-            enabled: !_saving,
-            keyboardType: TextInputType.number,
-            inputFormatters: <TextInputFormatter>[
-              FilteringTextInputFormatter.digitsOnly
-            ],
-            textInputAction: TextInputAction.next,
-            validator: _gate(_weekNode, validateLessonWeek),
-          ),
-          const SizedBox(height: 14),
-          HvpTextField(
-            label: 'Mục tiêu',
-            controller: _objectives,
-            focusNode: _objectivesNode,
-            maxLength: LessonLimits.objectivesMax,
-            maxLines: 4,
-            enabled: !_saving,
-            keyboardType: TextInputType.multiline,
-            validator: _gate(_objectivesNode, validateLessonObjectives),
-          ),
-          const SizedBox(height: 14),
-          HvpTextField(
-            label: 'Giáo án buổi tập',
-            helper: 'Mỗi dòng là một bước của buổi tập.',
-            controller: _drills,
-            focusNode: _drillsNode,
-            maxLength: LessonLimits.drillsMax,
-            maxLines: 8,
-            enabled: !_saving,
-            keyboardType: TextInputType.multiline,
-            validator: _gate(_drillsNode, validateLessonDrills),
-          ),
-          const SizedBox(height: 8),
-          _SwitchRow(
-            label: 'Bài kiểm tra',
-            value: _isAssessment,
-            onChanged:
-                _saving ? null : (v) => setState(() => _isAssessment = v),
-          ),
-          _SwitchRow(
-            label: 'Bài tốt nghiệp',
-            value: _isGraduation,
-            onChanged:
-                _saving ? null : (v) => setState(() => _isGraduation = v),
-          ),
-          _SwitchRow(
-            label: 'Bài nâng cao',
-            hint: 'Ẩn với học viên đang học gói 1 tháng.',
-            value: _isAdvanced,
-            onChanged: _saving ? null : (v) => setState(() => _isAdvanced = v),
-          ),
-          const SizedBox(height: 20),
-          HvpButton.primary(
-            label: _saving
-                ? 'Đang xử lý…'
-                : (_editing ? 'Lưu thay đổi' : 'Thêm bài học'),
-            expand: true,
-            loading: _saving,
-            onPressed: _saving ? null : _save,
-          ),
-          const SizedBox(height: 10),
-          HvpButton.secondary(
-            label: 'Hủy',
-            expand: true,
-            onPressed: _saving ? null : () => context.pop(),
-          ),
-        ],
+        ),
       ),
     );
   }
