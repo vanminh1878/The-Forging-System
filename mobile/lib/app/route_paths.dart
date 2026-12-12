@@ -77,6 +77,8 @@ abstract final class CoachPaths {
   static const String classes = '/coach/classes';
   static const String challenge = '/coach/challenge';
   static const String rankTrial = '/coach/rank-trial';
+  static const String rankTrialDetailPattern = '/coach/rank-trial/:id';
+  static String rankTrialDetail(String id) => '/coach/rank-trial/$id';
   static const String history = '/coach/history';
   static const String notifications = '/coach/notifications';
 
@@ -138,6 +140,10 @@ abstract final class AdminPaths {
   static const String configHistory = '/admin/settings/history';
   static const String pointsAdjustment = '/admin/points/adjustments';
   static const String rankConfiguration = '/admin/settings/ranks';
+  static const String rankTrials = '/admin/settings/rank-trials';
+  static const String rankTrialDetailPattern =
+      '/admin/settings/rank-trials/:id';
+  static String rankTrialDetail(String id) => '/admin/settings/rank-trials/$id';
   static const String leaderboard = '/admin/settings/leaderboard';
   static const String leaderboardSeasonPattern =
       '/admin/settings/leaderboard/:year';

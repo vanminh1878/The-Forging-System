@@ -166,6 +166,19 @@ class _ConfigTab extends StatelessWidget {
     if (tab.label == 'Điểm & hạng') {
       return Column(children: <Widget>[
         Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: HvpCard(onTap: () => context.push(AdminPaths.rankConfiguration), child: Row(children: <Widget>[Icon(HvpIcons.trophy, color: context.hvp.gold), const SizedBox(width: 12), Expanded(child: Text('Cấu hình hạng', style: context.txt.titleS)), Icon(HvpIcons.caretRight, color: context.hvp.textMuted)]))),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: HvpCard(
+            onTap: () => context.push(AdminPaths.rankTrials),
+            child: Row(children: <Widget>[
+              Icon(HvpIcons.checkCircle, color: context.hvp.gold),
+              const SizedBox(width: 12),
+              Expanded(
+                  child: Text('Duyệt Rank Trial', style: context.txt.titleS)),
+              Icon(HvpIcons.caretRight, color: context.hvp.textMuted),
+            ]),
+          ),
+        ),
         const Expanded(child: AdminSettingsGroup(group: 'POINTS')),
       ]);
     }

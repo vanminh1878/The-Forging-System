@@ -23,6 +23,9 @@ import '../../features/admin_challenges/presentation/admin_challenges_screen.dar
 import '../../features/admin_dashboard/presentation/admin_dashboard_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/notifications/presentation/widgets/notification_bell.dart';
+import '../../features/rank_trial/domain/rank_trial.dart';
+import '../../features/rank_trial/presentation/screens/rank_trial_detail_screen.dart';
+import '../../features/rank_trial/presentation/screens/rank_trial_queue_screen.dart';
 import '../../features/staff/presentation/screens/staff_directory_screen.dart';
 import '../route_paths.dart';
 import '../shell/shell_tab.dart';
@@ -95,6 +98,17 @@ List<RouteBase> adminRoutes() => <RouteBase>[
       GoRoute(
         path: AdminPaths.rankConfiguration,
         builder: (context, state) => const RankConfigurationScreen(),
+      ),
+      GoRoute(
+        path: AdminPaths.rankTrials,
+        builder: (context, state) =>
+            const RankTrialQueueScreen(audience: RankTrialAudience.admin),
+      ),
+      GoRoute(
+        path: AdminPaths.rankTrialDetailPattern,
+        builder: (context, state) => RankTrialDetailScreen(
+            trialId: state.pathParameters['id']!,
+            audience: RankTrialAudience.admin),
       ),
       GoRoute(
         path: AdminPaths.classDetailPattern,
