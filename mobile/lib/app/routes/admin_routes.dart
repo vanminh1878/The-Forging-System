@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/design/hvp_icons.dart';
+import '../../core/widgets/hvp_sub_nav.dart';
 import '../../features/auth/domain/auth_user.dart';
 import '../../features/branch_admin/presentation/screens/admin_settings_page.dart';
 import '../../features/audit_logs/presentation/audit_logs_screen.dart';
@@ -15,6 +16,9 @@ import '../../features/armory_admin/presentation/screens/admin_armory_reward_for
 import '../../features/armory_admin/presentation/screens/admin_armory_tiers_screen.dart';
 import '../../features/class_admin/presentation/screens/class_detail_screen.dart';
 import '../../features/class_admin/presentation/screens/class_list_screen.dart';
+import '../../features/courses/presentation/admin/admin_course_screen.dart';
+import '../../features/courses/presentation/admin/admin_courses_tab.dart';
+import '../../features/courses/presentation/admin/admin_lesson_form_screen.dart';
 import '../../features/leaderboard_admin/presentation/screens/admin_season_detail_screen.dart';
 import '../../features/leaderboard_admin/presentation/screens/admin_seasons_screen.dart';
 import '../../features/reception_memberships/presentation/screens/admin_renewal_requests_screen.dart';
@@ -55,10 +59,16 @@ List<RouteBase> adminRoutes() => <RouteBase>[
           ShellTab(
             path: AdminPaths.training,
             label: 'Đào tạo',
-            title: 'Lớp học',
+            title: 'Đào tạo',
             icon: HvpIcons.book,
             activeIcon: HvpIcons.bookFill,
-            builder: (_) => const ClassListScreen(),
+            builder: (_) => const HvpSubTabs(
+              items: <HvpSubNavItem>[
+                HvpSubNavItem(label: 'Lớp học', icon: HvpIcons.book),
+                HvpSubNavItem(label: 'Giáo án', icon: HvpIcons.lesson),
+              ],
+              children: <Widget>[ClassListScreen(), AdminCoursesTab()],
+            ),
           ),
           ShellTab(
             path: AdminPaths.challenges,
@@ -100,6 +110,23 @@ List<RouteBase> adminRoutes() => <RouteBase>[
         path: AdminPaths.classDetailPattern,
         builder: (context, state) =>
             ClassDetailScreen(classId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: AdminPaths.coursePattern,
+        builder: (context, state) =>
+            AdminCourseScreen(courseId: state.pathParameters['courseId']!),
+      ),
+      GoRoute(
+        path: AdminPaths.lessonCreatePattern,
+        builder: (context, state) =>
+            AdminLessonFormScreen(courseId: state.pathParameters['courseId']!),
+      ),
+      GoRoute(
+        path: AdminPaths.lessonEditPattern,
+        builder: (context, state) => AdminLessonFormScreen(
+          courseId: state.pathParameters['courseId']!,
+          lessonNo: int.tryParse(state.pathParameters['lessonNo'] ?? '') ?? 0,
+        ),
       ),
       GoRoute(
         path: AdminPaths.branches,
