@@ -86,11 +86,14 @@ void main() {
       await _pump(tester, _examRepo(), theme: theme, tall: false);
       expect(find.text('ĐIỂM DANH'), findsOneWidget);
       expect(find.text('ĐẠT 90%'), findsOneWidget);
-      expect(find.text('Tất cả (4)'), findsOneWidget);
-      expect(find.text('Chưa đánh giá (1)'), findsOneWidget);
+      expect(find.text('BUỔI KIỂM TRA'), findsOneWidget);
+      expect(find.text('Đăng ký'), findsOneWidget);
+      expect(find.text('Tất cả 4'), findsOneWidget);
+      expect(find.text('Chờ 1'), findsOneWidget);
       expect(find.textContaining('Đã đánh giá'), findsNothing);
       await _openResults(tester);
-      expect(find.text('Đã có kết quả 2/3'), findsOneWidget);
+      expect(find.text('ĐÃ CÓ KẾT QUẢ'), findsOneWidget);
+      expect(find.text('2/3'), findsOneWidget);
       expect(find.text('LƯU KẾT QUẢ'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -101,6 +104,7 @@ void main() {
     await _pump(tester, _examRepo(exam: false));
     expect(find.text('KẾT QUẢ'), findsNothing);
     expect(find.text('Đã đánh giá (3)'), findsOneWidget);
+    expect(find.text('BUỔI KIỂM TRA'), findsNothing);
     expect(find.textContaining('THE UNKNOWN'), findsWidgets);
   });
 
@@ -126,6 +130,35 @@ void main() {
     expect(find.text('LƯU KẾT QUẢ'), findsNothing);
     await _tap(tester, 'SANG ĐIỂM DANH');
     expect(find.text('An Chờ'), findsOneWidget);
+  });
+
+  testWidgets('an awaiting learner is asked for only once reviews are open',
+      (tester) async {
+    await _pump(tester, _examRepo());
+    expect(find.text('CHẤM NGAY'), findsOneWidget);
+  });
+
+  testWidgets('before the start nobody is asked to be reviewed',
+      (tester) async {
+    await _pump(tester, _examRepo(),
+        now: DateTime.parse('2026-03-04T11:29:59Z'));
+    expect(find.text('CHẤM NGAY'), findsNothing);
+  });
+
+  testWidgets('a full class keeps the progress segments on a phone',
+      (tester) async {
+    final repo = FakeCoachAttendanceRepository()
+      ..onDay = ((_) async => <CoachSession>[sampleSession('s1', exam: true)])
+      ..onRoster = (_) async => <RosterMember>[
+            for (var i = 0; i < 100; i++)
+              sampleMember('$i',
+                  status: SessionStatus.confirmedPass,
+                  academy: i.isEven ? AcademyResult.pass : null),
+          ];
+    await _pump(tester, repo, tall: false);
+    await _openResults(tester);
+    expect(find.text('50/100'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   group('results tab (ATD-05, ATD-08)', () {

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/design/chamfer_border.dart';
-import '../../../../core/design/color_utils.dart';
 import '../../../../core/design/hvp_context.dart';
 import '../../../../core/design/hvp_icons.dart';
 import '../../../../core/design/hvp_layout.dart';
@@ -19,10 +18,9 @@ import '../../../../core/widgets/inline_banner.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../../schedule/domain/schedule_models.dart' show SessionStatus;
 import '../../domain/academy.dart';
-import '../../domain/coach_session.dart';
 import '../../domain/roster_member.dart';
 import '../coach_attendance_providers.dart';
-import 'session_header_card.dart';
+import 'exam_widgets.dart';
 
 /// Most learners one request takes (docs/api/attendance.md).
 const int academyBatchLimit = 100;
@@ -33,7 +31,6 @@ class AcademyResultsView extends ConsumerWidget {
   const AcademyResultsView({
     super.key,
     required this.sessionId,
-    required this.session,
     required this.members,
     required this.onRefresh,
     required this.onSaved,
@@ -42,7 +39,6 @@ class AcademyResultsView extends ConsumerWidget {
   });
 
   final String sessionId;
-  final CoachSession session;
   final List<RosterMember> members;
   final Future<void> Function() onRefresh;
 
@@ -61,7 +57,6 @@ class AcademyResultsView extends ConsumerWidget {
     final listed = members
         .where((m) => m.status == SessionStatus.confirmedPass)
         .toList(growable: false);
-    final done = listed.where((m) => m.academyResult != null).length;
     final others = members.length - listed.length;
     final open = blockedReason == null;
     final entries = <AcademyEntry>[
@@ -84,8 +79,6 @@ class AcademyResultsView extends ConsumerWidget {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: HvpLayout.tabPagePadding,
               children: <Widget>[
-                SessionHeaderCard(session: session, members: members),
-                const SizedBox(height: 12),
                 if (blockedReason case final reason?) ...<Widget>[
                   IconLabel(
                       icon: HvpIcons.clock,
@@ -103,13 +96,17 @@ class AcademyResultsView extends ConsumerWidget {
                     onAction: onShowAttendance,
                   )
                 else ...<Widget>[
-                  IconLabel(
-                      icon: HvpIcons.trophy,
-                      label: 'Đã có kết quả $done/${listed.length}'),
-                  const SizedBox(height: 4),
-                  const IconLabel(
-                      icon: HvpIcons.lock, label: 'Đạt rồi thì không sửa được'),
-                  const SizedBox(height: 8),
+                  ResultProgressCard(
+                    saved: <bool?>[
+                      for (final m in listed) _passed(m.academyResult),
+                    ],
+                    picked: <bool?>[
+                      for (final m in listed) form.drafts[m.memberId]?.passed,
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  const RingRopes(),
+                  const SizedBox(height: 7),
                   for (final member in listed)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
@@ -140,6 +137,12 @@ class AcademyResultsView extends ConsumerWidget {
     );
   }
 }
+
+bool? _passed(AcademyResult? result) => switch (result) {
+      AcademyResult.pass => true,
+      AcademyResult.fail => false,
+      null => null,
+    };
 
 /// One learner: name, the two results to pick from, and a note once picked.
 class _ResultRow extends StatefulWidget {
@@ -193,20 +196,24 @@ class _ResultRowState extends State<_ResultRow> {
     final draft = widget.draft;
     final stored = member.academyResult;
     final locked = !canRecordAcademy(member);
-    final selected = draft?.passed ??
-        switch (stored) {
-          AcademyResult.pass => true,
-          AcademyResult.fail => false,
-          null => null,
-        };
+    final c = context.hvp;
+    final selected = draft?.passed ?? _passed(stored);
     final showNote = _noteOpen || (draft?.note.isNotEmpty ?? false);
     return HvpCard(
-      padding: const EdgeInsets.all(12),
+      // The corner colour says where the learner stands.
+      accent: switch (selected) {
+        true => c.emerald,
+        false => c.red,
+        null => c.amber,
+      },
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Row(
             children: <Widget>[
+              CornerAvatar(name: member.fullName, url: member.avatarUrl),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -226,8 +233,12 @@ class _ResultRowState extends State<_ResultRow> {
               ),
               if (locked) ...<Widget>[
                 const SizedBox(width: 8),
-                const StatusChip(
-                    label: 'Đạt', tone: ChipTone.success, icon: HvpIcons.lock),
+                CornerTag(
+                    label: 'Đạt',
+                    icon: HvpIcons.medal,
+                    trailing: HvpIcons.lock,
+                    color: c.goldBright,
+                    onColor: c.onGold),
               ] else if (!widget.open &&
                   stored == AcademyResult.fail) ...<Widget>[
                 const SizedBox(width: 8),
@@ -312,18 +323,16 @@ class _ResultChoice extends StatelessWidget {
     final c = context.hvp;
     final pass = result == AcademyResult.pass;
     final tone = pass ? c.emerald : c.red;
-    final color = selected ? tone : c.textSecondary;
+    final color = selected ? (c.isDark ? c.bgDeep : c.surface) : c.textPrimary;
     return Semantics(
       button: true,
       selected: selected,
       enabled: onTap != null,
       child: Material(
-        color: selected ? tone.fade(0.16) : c.surfaceHigh,
+        color: selected ? tone : c.surfaceHighest,
         shape: ChamferBorder(
           cut: 8,
-          side: BorderSide(
-              color: selected ? tone : c.borderStrong,
-              width: selected ? 1.5 : 1),
+          side: BorderSide(color: selected ? tone : c.borderStrong),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -337,7 +346,7 @@ class _ResultChoice extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Icon(pass ? HvpIcons.checkCircle : HvpIcons.xCircle,
+                    Icon(pass ? HvpIcons.trophy : HvpIcons.retry,
                         size: 18, color: color),
                     const SizedBox(width: 6),
                     Text(result.label,
@@ -422,7 +431,7 @@ class _SaveBarState extends ConsumerState<_SaveBar> {
                   : count == 0
                       ? 'Lưu kết quả'
                       : 'Lưu kết quả ($count)',
-              icon: HvpIcons.check,
+              icon: HvpIcons.glove,
               expand: true,
               loading: form.submitting,
               onPressed: form.submitting ? null : _save,

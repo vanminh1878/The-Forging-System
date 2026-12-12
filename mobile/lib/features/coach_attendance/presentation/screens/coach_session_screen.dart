@@ -18,6 +18,7 @@ import '../../domain/roster_member.dart';
 import '../coach_attendance_providers.dart';
 import '../widgets/academy_results_view.dart';
 import '../widgets/bulk_review_sheet.dart';
+import '../widgets/exam_widgets.dart';
 import '../widgets/member_review_sheet.dart';
 import '../widgets/roster_tile.dart';
 import '../widgets/selection_bar.dart';
@@ -90,23 +91,41 @@ class CoachSessionScreen extends ConsumerWidget {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: HvpLayout.tabPagePadding,
               children: <Widget>[
-                SessionHeaderCard(session: session, members: members),
+                if (academy)
+                  ExamHeader(session: session, members: members)
+                else
+                  SessionHeaderCard(session: session, members: members),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
                   runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: <Widget>[
                     for (final f in filters)
                       HvpFilterChip(
-                        label: '${f.label} (${f.apply(members).length})',
+                        label: academy
+                            ? '${f == RosterFilter.pending ? 'Chờ' : f.label} ${f.apply(members).length}'
+                            : '${f.label} (${f.apply(members).length})',
                         icon: _icon(f),
                         selected: f == filter,
                         onSelected: () => select.state = f,
                       ),
+                    // Exam sessions keep the button on the filter row.
+                    if (academy && selected == null && blockedReason == null)
+                      TextButton.icon(
+                        onPressed: members.any((m) => m.canReview)
+                            ? () => selection.state = <String>{}
+                            : null,
+                        icon: const Icon(HvpIcons.boxOn, size: 18),
+                        label: const Text('Chọn nhiều'),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 8),
-                if (members.isNotEmpty) ...<Widget>[
+                if (members.isNotEmpty &&
+                    (!academy ||
+                        selected != null ||
+                        blockedReason != null)) ...<Widget>[
                   SelectionToolbar(
                     selecting: selected != null,
                     allPendingSelected: allWaitingPicked,
@@ -168,7 +187,6 @@ class CoachSessionScreen extends ConsumerWidget {
               Builder(
                 builder: (tabContext) => AcademyResultsView(
                   sessionId: sessionId,
-                  session: session,
                   members: members,
                   blockedReason: blockedReason,
                   onRefresh: () => ref.refresh(provider.future),
@@ -214,7 +232,11 @@ class CoachSessionScreen extends ConsumerWidget {
       );
     }
     return compact
-        ? CompactRosterTile(member: member, onTap: onTap, leading: leading)
+        ? ExamRosterTile(
+            member: member,
+            onTap: onTap,
+            leading: leading,
+            reviewOpen: !blocked)
         : RosterTile(member: member, onTap: onTap, leading: leading);
   }
 

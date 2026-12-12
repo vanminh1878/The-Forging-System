@@ -320,7 +320,7 @@ Hàng loạt: `{ "results": [{ "memberId": "…", "passed": true, "note": "…" 
 
 Buổi Academy hoặc buổi kiểm tra trên màn Coach (`/coach/sessions/:id?date=`) chia hai tab; buổi thường không đổi.
 
-**Tab "Điểm danh"**: thẻ đầu buổi, hai bộ lọc "Tất cả" / "Chưa đánh giá", nút "Chọn nhiều" và mỗi học viên một dòng gọn (tên, giờ check-in, một trạng thái). Chạm vào dòng để đánh giá.
+**Tab "Điểm danh"**: thẻ đầu buổi kiểu áp phích võ đài (vòng tiến độ, giáo án, ba ô Đăng ký / Check-in / Đã chấm), hai bộ lọc "Tất cả" / "Chờ" cùng nút "Chọn nhiều", và mỗi học viên một dòng gọn (vạch màu theo trạng thái, tên, giờ check-in, một nhãn). Chạm vào dòng để đánh giá; học viên đang chờ có nhãn "Chấm ngay" khi buổi đã mở đánh giá. Phong cách này chỉ dùng cho buổi Academy / kiểm tra (`exam_widgets.dart`).
 
 **Tab "Kết quả"**: chỉ liệt kê học viên đã được xác nhận Đạt.
 
