@@ -163,6 +163,16 @@ Thử thách đang mở, hoàn thành bằng điểm danh (`completionMethod: AT
 - Đủ số bài của khoá: ghi danh chuyển `COMPLETED`, hệ thống xét lại hạng ngay (điều kiện khoá học của hạng). Chưa có điểm thưởng hay thông báo hoàn thành khoá.
 - Audit `COURSE_PROGRESS_UPDATED` / `COURSE_COMPLETED`. Học viên xem tiến độ ở `GET /courses`.
 
+### Thưởng quay lại (CMB-01..04)
+
+Học viên **Đạt** một buổi sau khi đã vắng **từ 14 ngày trở lên** được cộng **50 DP** (nguồn `COMEBACK`), kèm thông báo `COMEBACK_BONUS` ("Sau N ngày vắng, bạn nhận +50 DP"). Không có API mới; thưởng chạy trong cùng transaction với lần xác nhận.
+
+- Số ngày vắng = số ngày lịch (giờ `APP_TIMEZONE`) giữa buổi này và **buổi Đạt gần nhất trước đó**. Buổi Chưa đạt, buổi Vắng và buổi chỉ check-in không làm mốc. Đúng 14 ngày thì được thưởng, 13 ngày thì không.
+- **Mỗi lần vắng chỉ được thưởng một lần**: khoá chống trùng là `comeback:<id buổi Đạt trước đó>`. Gửi lại cùng lần xác nhận, xác nhận hàng loạt lặp lại, hoặc xác nhận muộn một buổi cũ đều không cộng thêm. Mỗi lần vắng mới (lại ≥ 14 ngày) được thưởng một lần nữa.
+- Buổi Đạt đầu tiên của học viên không được thưởng (chưa từng vắng). Buổi thường thứ hai trong ngày không được tính nên không thưởng.
+- Thưởng **chịu trần DP tháng** như các nguồn SESSION, ATTITUDE, ACADEMY, CHALLENGE. Còn chỗ một phần thì cộng phần còn lại và thông báo đúng số DP đã cộng; trần đã đầy thì ghi dòng 0 DP (`isCapped`), không gửi thông báo, và lần vắng đó coi như đã dùng.
+- Cấu hình: `points.comeback_gap_days` (14) và `points.comeback_dp` (50); đặt `points.comeback_dp` = 0 để tắt. Học viên xem dòng thưởng ở `GET /me/points/transactions?source=COMEBACK`.
+
 ## Lịch sử xác nhận của Coach (ATT-07)
 
 `GET /coach/attendance-history`: các lượt **chính Coach đang đăng nhập** đã chấm, mới nhất trước. Quyền: Coach.
