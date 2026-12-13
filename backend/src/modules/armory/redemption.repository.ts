@@ -123,7 +123,9 @@ export class RedemptionRepository {
   ) {
     return sql.one<RedemptionState>(
       `UPDATE redemptions SET status=$2,decided_by=$3,decided_at=now(),reason=$4,
-      delivery_evidence_url=$5,updated_at=now() WHERE id=$1 AND status IN ('PENDING_PICKUP','READY_PICKUP')
+      delivery_evidence_url=$5,updated_at=now(),
+      cost_vnd_snapshot=CASE WHEN $2='DELIVERED' THEN (SELECT cost_vnd FROM rewards WHERE id=redemptions.reward_id AND tenant_id=redemptions.tenant_id) ELSE cost_vnd_snapshot END
+      WHERE id=$1 AND status IN ('PENDING_PICKUP','READY_PICKUP')
       RETURNING ${orderColumns},member_id,reason,decided_by,decided_at,delivery_evidence_url`,
       [id, status, actorId, reason, evidence],
     );

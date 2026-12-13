@@ -18,10 +18,15 @@ class HvpSubNavItem {
 /// It is a [TabBar], so it follows [controller] or the nearest
 /// [DefaultTabController]. More than three destinations scroll sideways.
 class HvpSubNav extends StatelessWidget implements PreferredSizeWidget {
-  const HvpSubNav({super.key, required this.items, this.controller});
+  const HvpSubNav(
+      {super.key,
+      required this.items,
+      this.controller,
+      this.horizontalPadding = 12});
 
   final List<HvpSubNavItem> items;
   final TabController? controller;
+  final double horizontalPadding;
 
   static const double _margin = 6;
   static const double _inset = 3;
@@ -39,7 +44,8 @@ class HvpSubNav extends StatelessWidget implements PreferredSizeWidget {
     final scrollable = items.length > _maxFixed;
     final style = t.titleS.copyWith(fontWeight: FontWeight.w700);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: _margin),
+      padding: EdgeInsets.symmetric(
+          horizontal: horizontalPadding, vertical: _margin),
       child: Material(
         color: c.surface,
         shape: ChamferBorder(cut: 10, side: BorderSide(color: c.borderStrong)),

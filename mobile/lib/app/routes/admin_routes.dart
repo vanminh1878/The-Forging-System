@@ -13,6 +13,7 @@ import '../../features/branch_admin/presentation/screens/branch_list_screen.dart
 import '../../features/armory_admin/presentation/screens/admin_armory_management_screen.dart';
 import '../../features/armory_admin/presentation/screens/admin_armory_reward_form_screen.dart';
 import '../../features/armory_admin/presentation/screens/admin_armory_tiers_screen.dart';
+import '../../features/armory_admin/presentation/screens/admin_redemption_history_screen.dart';
 import '../../features/class_admin/presentation/screens/class_detail_screen.dart';
 import '../../features/class_admin/presentation/screens/class_list_screen.dart';
 import '../../features/reception_memberships/presentation/screens/admin_renewal_requests_screen.dart';
@@ -122,6 +123,10 @@ List<RouteBase> adminRoutes() => <RouteBase>[
       GoRoute(
         path: AdminPaths.armory,
         builder: (context, state) => const AdminArmoryManagementScreen(),
+      ),
+      GoRoute(
+        path: AdminPaths.armoryHistory,
+        builder: (context, state) => const AdminRedemptionHistoryScreen(),
       ),
       GoRoute(
         path: AdminPaths.armoryRewards,

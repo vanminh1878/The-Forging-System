@@ -88,6 +88,22 @@ describe('ARM-05 redemption transitions', () => {
     expect((await cancel(id)).status).toBe(409);
   });
 
+  it('snapshots cost on both delivery paths and never changes it on retry or reward edits', async () => {
+    await ctx.tx(() => sql.exec('UPDATE rewards SET cost_vnd=$2 WHERE id=$1', [rewardId, 321000]));
+    const first = await create();
+    expect((await decide(first, admin, { status: 'DELIVERED' })).status).toBe(200);
+    await ctx.tx(() => sql.exec('UPDATE rewards SET cost_vnd=$2 WHERE id=$1', [rewardId, 0]));
+    expect((await decide(first, admin, { status: 'DELIVERED' })).body.data.duplicate).toBe(true);
+    expect(await ctx.tx(() => sql.scalar('SELECT cost_vnd_snapshot FROM redemptions WHERE id=$1', [first]))).toBe(321000);
+    const second = await create();
+    expect((await ctx.api.post(`/api/v1/staff/armory/redemptions/${second}/approve`).set(bearer(admin)).send({})).status).toBe(200);
+    expect((await ctx.api.post(`/api/v1/staff/armory/redemptions/${second}/deliver`).set(bearer(admin)).send({})).status).toBe(200);
+    expect(await ctx.tx(() => sql.scalar('SELECT cost_vnd_snapshot FROM redemptions WHERE id=$1', [second]))).toBe(0);
+    const dashboard = await ctx.api.get('/api/v1/admin/dashboard').query({ period: 'MONTH', branchId }).set(bearer(admin));
+    expect(dashboard.status).toBe(200);
+    expect(BigInt(dashboard.body.data.marks.giftCostVnd)).toBeGreaterThanOrEqual(321000n);
+  });
+
   it('rejects or cancels pending order once, releasing hold and restoring stock', async () => {
     const rejected = await create();
     expect((await decide(rejected, reception, { status: 'REJECTED', reason: 'Hàng lỗi' })).status).toBe(200);
@@ -147,6 +163,7 @@ describe('ARM-05 redemption transitions', () => {
     expect(await ctx.tx(() => sql.scalar('SELECT status FROM redemptions WHERE id=$1', [second]))).toBe(
       'PENDING_PICKUP',
     );
+    expect(await ctx.tx(() => sql.scalar('SELECT cost_vnd_snapshot FROM redemptions WHERE id=$1', [second]))).toBeNull();
     expect(
       await ctx.tx(() =>
         sql.scalar(`SELECT count(*)::int FROM point_transactions WHERE redemption_id=$1`, [second]),

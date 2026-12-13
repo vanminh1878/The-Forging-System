@@ -59,8 +59,7 @@ class FakeStaffRedemptions implements StaffRedemptionRepository {
 
   final bool twoPages;
   int approveCalls = 0;
-  final deliveries =
-      <({String id, String? reason, String? evidenceUrl})>[];
+  final deliveries = <({String id, String? reason, String? evidenceUrl})>[];
   final statuses = <String?>[];
 
   @override
@@ -93,8 +92,8 @@ class FakeStaffRedemptions implements StaffRedemptionRepository {
   @override
   Future<void> deliver(String redemptionId,
       {String? reason, String? evidenceUrl}) async {
-    deliveries.add(
-        (id: redemptionId, reason: reason, evidenceUrl: evidenceUrl));
+    deliveries
+        .add((id: redemptionId, reason: reason, evidenceUrl: evidenceUrl));
   }
 
   @override
@@ -102,6 +101,25 @@ class FakeStaffRedemptions implements StaffRedemptionRepository {
 }
 
 void main() {
+  testWidgets('admin history is paginated and never exposes mutation actions',
+      (tester) async {
+    final repository = FakeStaffRedemptions(twoPages: true);
+    await pumpHvp(tester, const Scaffold(body: GiftHandoverTab(readOnly: true)),
+        overrides: [
+          staffRedemptionRepositoryProvider.overrideWithValue(repository),
+        ]);
+    await tester.pumpAndSettle();
+    expect(repository.statuses.first, isNull);
+    expect(find.text('Găng tập'), findsOneWidget);
+    expect(find.text('GIAO QUÀ'), findsNothing);
+    expect(find.text('DUYỆT'), findsNothing);
+    expect(find.text('TỪ CHỐI'), findsNothing);
+    await tester.tap(find.text('Trang sau'));
+    await tester.pumpAndSettle();
+    expect(find.text('Áo tập trang 2'), findsOneWidget);
+    expect(repository.deliveries, isEmpty);
+  });
+
   testWidgets('shows ready gifts and lets reception approve a pending gift',
       (tester) async {
     final repository = FakeStaffRedemptions();

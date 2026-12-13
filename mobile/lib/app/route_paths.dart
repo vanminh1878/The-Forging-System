@@ -122,6 +122,7 @@ abstract final class AdminPaths {
   // Pushed screens
   static const String branches = '/admin/settings/branches';
   static const String armory = '/admin/settings/armory';
+  static const String armoryHistory = '/admin/armory/redemptions';
   static const String renewalRequests = '/admin/settings/renewal-requests';
   static const String auditLogs = '/admin/settings/audit-logs';
   static const String configHistory = '/admin/settings/history';
