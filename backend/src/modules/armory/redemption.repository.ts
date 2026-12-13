@@ -123,7 +123,8 @@ export class RedemptionRepository {
   ) {
     return sql.one<RedemptionState>(
       `UPDATE redemptions SET status=$2,decided_by=$3,decided_at=now(),reason=$4,
-      delivery_evidence_url=$5,updated_at=now() WHERE id=$1 AND status IN ('PENDING_PICKUP','READY_PICKUP')
+      delivery_evidence_url=$5,updated_at=now()
+      WHERE id=$1 AND status IN ('PENDING_PICKUP','READY_PICKUP')
       RETURNING ${orderColumns},member_id,reason,decided_by,decided_at,delivery_evidence_url`,
       [id, status, actorId, reason, evidence],
     );
@@ -231,9 +232,8 @@ export class RedemptionRepository {
   }) {
     return (await sql.one<RedemptionView>(
       `INSERT INTO redemptions
-      (id,tenant_id,redemption_code,member_id,reward_id,pickup_branch_id,marks_cost,idempotency_key,requested_at,
-      cost_vnd_snapshot)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,(SELECT cost_vnd FROM rewards WHERE id=$5)) RETURNING ${orderColumns}`,
+      (id,tenant_id,redemption_code,member_id,reward_id,pickup_branch_id,marks_cost,idempotency_key,requested_at,cost_vnd_snapshot)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,(SELECT cost_vnd FROM rewards WHERE id=$5 AND tenant_id=$2)) RETURNING ${orderColumns}`,
       [
         input.id,
         db.currentTenantId(),

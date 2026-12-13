@@ -9,6 +9,7 @@ import 'package:hvp_forging/core/storage/storage_providers.dart';
 import 'package:hvp_forging/core/storage/token_store.dart';
 import 'package:hvp_forging/core/widgets/entrance.dart';
 import 'package:hvp_forging/core/widgets/hvp_button.dart';
+import 'package:hvp_forging/core/widgets/hvp_app_bar.dart';
 import 'package:hvp_forging/core/widgets/hvp_nav_bar.dart';
 import 'package:hvp_forging/features/auth/domain/auth_user.dart';
 import 'package:hvp_forging/features/auth/presentation/providers/auth_providers.dart';
@@ -17,6 +18,8 @@ import 'package:hvp_forging/features/admin_challenges/presentation/admin_challen
 import 'package:hvp_forging/features/admin_challenges/presentation/admin_challenges_screen.dart';
 import 'package:hvp_forging/features/admin_dashboard/domain/dashboard_summary.dart';
 import 'package:hvp_forging/features/admin_dashboard/presentation/admin_dashboard_providers.dart';
+import 'package:hvp_forging/features/reception_gifts/domain/staff_redemption.dart';
+import 'package:hvp_forging/features/reception_gifts/presentation/staff_redemption_providers.dart';
 import 'package:hvp_forging/features/auth/presentation/screens/login_screen.dart';
 import 'package:hvp_forging/features/coach_attendance/presentation/coach_attendance_providers.dart';
 import 'package:hvp_forging/features/fighter_record/presentation/providers/fighter_record_providers.dart';
@@ -56,16 +59,26 @@ class _FakeAdminChallengeRepository implements AdminChallengeRepository {
 
 class _FakeAdminDashboardRepository implements AdminDashboardRepository {
   @override
-  Future<List<DashboardRisk>> riskMembers(
-          {String? query, String? branchId}) async =>
-      const <DashboardRisk>[];
+  Future<DashboardRiskPage> riskMembers(
+          {String? query,
+          String? branchId,
+          int page = 1,
+          List<String> branchIds = const []}) async =>
+      DashboardRiskPage(
+          items: const <DashboardRisk>[], page: page, totalPages: 1, total: 0);
 
   @override
-  Future<void> remindRiskMember(String memberId, {String? branchId}) async {}
+  Future<void> remindRiskMember(String memberId,
+      {String? branchId, List<String> branchIds = const []}) async {}
 
   @override
   Future<DashboardSummary> summary(
-          {required String period, String? branchId}) async =>
+          {required String period,
+          String? branchId,
+          String? date,
+          String? classId,
+          String? chartMonth,
+          List<String> branchIds = const []}) async =>
       const DashboardSummary(
         activity: DashboardActivity(
             activeMembers: 0,
@@ -83,12 +96,13 @@ class _FakeAdminDashboardRepository implements AdminDashboardRepository {
             completed: 0, participants: 0, completionRate: 0),
         rankDistribution: <DashboardRank>[],
         marks: DashboardMarks(
-            issued: 0, redeemed: 0, circulating: 0, giftCostVnd: 0),
+            issued: 0, redeemed: 0, circulating: 0, giftCostVnd: '0'),
         retention: DashboardRetention(
             renewalsCompleted: 0,
             renewalRequests: 0,
             renewalRate: 0,
             comebackMembers: 0),
+        riskCount: 0,
         risks: <DashboardRisk>[],
         armory: DashboardArmory(
             pendingRedemptions: 0,
@@ -114,6 +128,23 @@ class _FakeHomeRepository implements HomeRepository {
       );
 }
 
+class _FakeHistoryRepository implements StaffRedemptionRepository {
+  @override
+  Future<StaffRedemptionPage> list(
+          {String? status, String? query, int page = 1}) async =>
+      StaffRedemptionPage(items: const [], page: page, totalPages: 1, total: 0);
+  @override
+  Future<void> approve(String redemptionId, {String? reason}) async =>
+      throw StateError('read-only');
+  @override
+  Future<void> deliver(String redemptionId,
+          {String? reason, String? evidenceUrl}) async =>
+      throw StateError('read-only');
+  @override
+  Future<void> reject(String redemptionId, {required String reason}) async =>
+      throw StateError('read-only');
+}
+
 Future<ProviderContainer> _pumpApp(
   WidgetTester tester,
   FakeAuthRepository repo, {
@@ -136,6 +167,8 @@ Future<ProviderContainer> _pumpApp(
             .overrideWithValue(_FakeAdminChallengeRepository()),
         adminDashboardRepositoryProvider
             .overrideWithValue(_FakeAdminDashboardRepository()),
+        staffRedemptionRepositoryProvider
+            .overrideWithValue(_FakeHistoryRepository()),
         profileRepositoryProvider.overrideWithValue(FakeProfileRepository()),
         fighterRecordRepositoryProvider
             .overrideWithValue(FakeFighterRecordRepository()),
@@ -152,6 +185,37 @@ Finder _navLabel(String label) =>
     find.descendant(of: find.byType(HvpNavBar), matching: find.text(label));
 
 void main() {
+  testWidgets('dashboard risk page replaces shell header and returns',
+      (tester) async {
+    await _pumpApp(
+        tester, FakeAuthRepository(restored: makeUser(AppRole.admin)));
+    await tester.tap(find.text('nguy cơ không gia hạn ›'));
+    await tester.pumpAndSettle();
+    expect(find.byType(HvpAppBar), findsOneWidget);
+    expect(find.text('CÓ THỂ KHÔNG GIA HẠN'), findsOneWidget);
+    expect(find.text('DASHBOARD'), findsNothing);
+    expect(find.byType(HvpNavBar), findsNothing);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('DASHBOARD'), findsOneWidget);
+    expect(find.byType(HvpNavBar), findsOneWidget);
+  });
+  testWidgets('admin dashboard opens read-only redemption history and returns',
+      (tester) async {
+    await _pumpApp(
+        tester, FakeAuthRepository(restored: makeUser(AppRole.admin)));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Đơn quà chờ giao'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lịch sử đổi quà'), findsOneWidget);
+    expect(find.text('GIAO QUÀ'), findsNothing);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(
+        find.text('Đây là bức tranh hoạt động của phòng tập.'), findsOneWidget);
+  });
+
   testWidgets('without a session the app shows the login screen',
       (tester) async {
     await _pumpApp(tester, FakeAuthRepository());

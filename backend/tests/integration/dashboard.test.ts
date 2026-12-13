@@ -41,13 +41,26 @@ describe('admin dashboard', () => {
       period: 'MONTH',
       activity: { activeMembers: 1, averageSessionsPerMember: 0, attendanceSeries: expect.any(Array) },
       weeklyGoal: { membersAtGoal: 0, streakRetention: { weeks4: 0, weeks8: 0, weeks12: 0 } },
-      marks: { issued: 0, redeemed: 0, circulating: 0, giftCostVnd: 0 },
+      marks: { issued: 0, redeemed: 0, circulating: 0, giftCostVnd: '0', giftCostUnknownCount: 0 },
       retention: { renewalRate: 0, comebackMembers: 0 },
       armory: { pendingRedemptions: 0, deliveredRedemptions: 0, totalStock: 0, outOfStockRewards: 0 },
     });
     expect(res.body.data.risks).toContainEqual(
       expect.objectContaining({ memberId, fullName: 'Rủi ro Dashboard' }),
     );
+  });
+
+  it('validates filters and returns a paginated risk total with a 12-month series', async () => {
+    expect((await ctx.api.get('/api/v1/admin/dashboard').query({ branchIds: 'bad' }).set(bearer(adminToken))).status).toBe(400);
+    expect((await ctx.api.get('/api/v1/admin/dashboard/risks').query({ page: 0 }).set(bearer(adminToken))).status).toBe(400);
+    const summary = await ctx.api.get('/api/v1/admin/dashboard').query({ period: 'MONTH', date: '2026-11-01', branchIds: '' }).set(bearer(adminToken));
+    expect(summary.status).toBe(200);
+    expect(summary.body.data.activity.monthlyAttendanceSeries).toHaveLength(12);
+    const risks = await ctx.api.get('/api/v1/admin/dashboard/risks').query({ page: 1, limit: 1, q: 'Rủi ro Dashboard' }).set(bearer(adminToken));
+    expect(risks.status).toBe(200);
+    expect(risks.body.meta).toMatchObject({ page: 1, limit: 1 });
+    expect(risks.body.meta.total).toBeGreaterThanOrEqual(1);
+    expect(risks.body.data).toHaveLength(1);
   });
 
   it('lists risk members for admins and searches by member name', async () => {
@@ -60,7 +73,7 @@ describe('admin dashboard', () => {
     expect(res.body.data).toContainEqual(expect.objectContaining({ memberId, fullName: 'Rủi ro Dashboard' }));
   });
 
-  it('reports gift cost from the price at redemption time, for delivered orders only', async () => {
+  it('reports the order-time gift cost for delivered orders only', async () => {
     resetClock(); // the delivery date is stamped by the database clock
     await ctx.tx(() =>
       ctx.services.points.award({ memberId, source: 'OPENING', marks: 300, note: 'Ví thử' }),
@@ -101,7 +114,37 @@ describe('admin dashboard', () => {
       .query({ period: 'MONTH' })
       .set(bearer(adminToken));
     expect(res.status).toBe(200);
-    expect(res.body.data.marks.giftCostVnd).toBe(75000);
+    expect(res.body.data.marks.giftCostVnd).toBe('75000');
+  });
+
+  it('attributes renewal to historical enrollments of the expired package, not current classes', async () => {
+    const second = await registerMember(ctx.api, { fullName: 'Không rõ lớp' });
+    const result = await ctx.tx(async () => {
+      const branch = await sql.scalar<string>(`SELECT id FROM branches WHERE code='Q1'`);
+      const packageId = await sql.scalar<string>(`SELECT id FROM package_types LIMIT 1`);
+      const sessionType = await sql.scalar<string>(`SELECT code FROM session_types LIMIT 1`);
+      const createClass = (name: string) => sql.scalar<string>(
+        `INSERT INTO classes (tenant_id,branch_id,name,session_type_code,start_time,duration_minutes) VALUES ($1,$2,$3,$4,'18:00',60) RETURNING id`,
+        [ctx.tenantId, branch, name, sessionType],
+      );
+      const a = await createClass('Lớp cũ A');
+      const b = await createClass('Lớp cũ B');
+      const old = await sql.scalar<string>(
+        `INSERT INTO memberships (tenant_id,member_id,package_type_id,branch_id,start_date,end_date,status) VALUES ($1,$2,$3,$4,'2026-11-01','2026-11-20','EXPIRED') RETURNING id`,
+        [ctx.tenantId, memberId, packageId, branch],
+      );
+      await sql.exec(`INSERT INTO memberships (tenant_id,member_id,package_type_id,branch_id,start_date,status,previous_membership_id) VALUES ($1,$2,$3,$4,'2026-11-15','SCHEDULED',$5)`, [ctx.tenantId, memberId, packageId, branch, old]);
+      await sql.exec(`INSERT INTO class_enrollments (tenant_id,class_id,member_id,membership_id,start_date,end_date,status) VALUES ($1,$2,$3,$4,'2026-11-01','2026-11-20','ENDED'),($1,$5,$3,$4,'2026-11-01','2026-11-20','ENDED'),($1,$2,$3,$4,'2026-11-02','2026-11-19','ENDED')`, [ctx.tenantId,a,memberId,old,b]);
+      await sql.exec(`INSERT INTO memberships (tenant_id,member_id,package_type_id,branch_id,start_date,end_date,status) VALUES ($1,$2,$3,$4,'2026-11-01','2026-11-20','EXPIRED')`, [ctx.tenantId,second.userId,packageId,branch]);
+      return { a, b };
+    });
+    const response = await ctx.api.get('/api/v1/admin/dashboard').query({ period: 'MONTH', date: '2026-11-01' }).set(bearer(adminToken));
+    expect(response.status).toBe(200);
+    expect(response.body.data.retention.byClass).toEqual(expect.arrayContaining([
+      expect.objectContaining({ classId: result.a, total: 1, renewed: 1, rate: 100 }),
+      expect.objectContaining({ classId: result.b, total: 1, renewed: 1, rate: 100 }),
+    ]));
+    expect(response.body.data.retention.classUnknownPackages).toBeGreaterThanOrEqual(1);
   });
 
   it('sends one auditable personal reminder per risk member per day', async () => {

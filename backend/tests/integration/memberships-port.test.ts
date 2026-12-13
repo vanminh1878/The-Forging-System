@@ -61,6 +61,7 @@ describe('MembershipPort and membership events (MEM-07)', () => {
   it('consumeSession counts down, completes on the last session and emits MEMBERSHIP_COMPLETED', async () => {
     const m = await registerMember(ctx.api);
     const id = await insertMembership(m.userId, 2);
+    await ownerQuery('UPDATE members SET current_streak_weeks=4 WHERE user_id=$1', [m.userId]);
     const consume = () => ctx.tx(() => ctx.services.memberships.consumeSession(id));
     const state = async () =>
       (await ownerQuery<{ status: string; used_sessions: number }>(`SELECT status, used_sessions FROM memberships WHERE id = $1`, [id]))[0];
@@ -70,6 +71,12 @@ describe('MembershipPort and membership events (MEM-07)', () => {
     expect(eventsOf('COMPLETED', m.userId)).toHaveLength(0);
     await consume();
     expect(await state()).toEqual({ status: 'COMPLETED', used_sessions: 2 });
+    await ownerQuery('UPDATE members SET current_streak_weeks=0 WHERE user_id=$1', [m.userId]);
+    const snapshot = await ownerQuery<{ streak_weeks_at_completion: number; completed_at: Date | null }>(
+      'SELECT streak_weeks_at_completion,completed_at FROM memberships WHERE id=$1', [id],
+    );
+    expect(snapshot[0].streak_weeks_at_completion).toBe(4);
+    expect(snapshot[0].completed_at).not.toBeNull();
     expect(eventsOf('COMPLETED', m.userId)).toEqual([{ membershipId: id, memberId: m.userId, packageTypeId: expect.any(String) }]);
     await expect(consume()).rejects.toMatchObject({ status: 422, code: 'MEMBERSHIP_NOT_USABLE' });
   });
