@@ -352,6 +352,10 @@ export class MembershipRepository {
   async addUsedSession(id: string, complete: boolean, now: Date): Promise<void> {
     await sql.exec(
       `UPDATE memberships SET used_sessions = used_sessions + 1, status = CASE WHEN $2 THEN 'COMPLETED' ELSE status END,
+              completed_at = CASE WHEN $2 THEN $3 ELSE completed_at END,
+              streak_weeks_at_completion = CASE WHEN $2 THEN
+                (SELECT current_streak_weeks FROM members WHERE user_id=memberships.member_id AND tenant_id=memberships.tenant_id)
+                ELSE streak_weeks_at_completion END,
               updated_at = $3 WHERE id = $1`,
       [id, complete, now],
     );

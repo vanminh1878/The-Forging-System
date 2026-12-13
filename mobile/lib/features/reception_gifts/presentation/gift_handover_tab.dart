@@ -20,16 +20,24 @@ import '../domain/staff_redemption.dart';
 import 'staff_redemption_providers.dart';
 
 class GiftHandoverTab extends ConsumerStatefulWidget {
-  const GiftHandoverTab({super.key});
+  const GiftHandoverTab({super.key, this.readOnly = false});
+
+  final bool readOnly;
 
   @override
   ConsumerState<GiftHandoverTab> createState() => _GiftHandoverTabState();
 }
 
 class _GiftHandoverTabState extends ConsumerState<GiftHandoverTab> {
-  String? _status = 'READY_PICKUP';
+  String? _status;
   String _query = '';
   int _page = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _status = widget.readOnly ? null : 'READY_PICKUP';
+  }
 
   ({String? status, String query, int page}) get _filter =>
       (status: _status, query: _query, page: _page);
@@ -94,6 +102,7 @@ class _GiftHandoverTabState extends ConsumerState<GiftHandoverTab> {
         child: HvpTextField(
           label: 'Tìm đơn / học viên',
           hint: 'Mã đơn, mã học viên hoặc họ tên',
+          maxLength: 100,
           prefixIcon: HvpIcons.search,
           onSubmitted: (value) => setState(() {
             _query = value.trim();
@@ -112,6 +121,10 @@ class _GiftHandoverTabState extends ConsumerState<GiftHandoverTab> {
             _filterChip('PENDING_PICKUP', 'Chờ duyệt'),
             _filterChip('DELIVERED', 'Đã giao'),
             _filterChip('REJECTED', 'Từ chối'),
+            if (widget.readOnly) ...<Widget>[
+              _filterChip('CANCELLED', 'Đã hủy'),
+              _filterChip('EXPIRED', 'Hết hạn'),
+            ],
           ],
         ),
       ),
@@ -170,6 +183,7 @@ class _GiftHandoverTabState extends ConsumerState<GiftHandoverTab> {
                             padding: const EdgeInsets.only(bottom: 10),
                             child: _RedemptionCard(
                               item: item,
+                              readOnly: widget.readOnly,
                               submitting: action.submitting,
                               onApprove: () => _approve(item),
                               onDeliver: () => _deliver(item),
@@ -205,6 +219,7 @@ class _GiftHandoverTabState extends ConsumerState<GiftHandoverTab> {
 class _RedemptionCard extends StatelessWidget {
   const _RedemptionCard({
     required this.item,
+    required this.readOnly,
     required this.submitting,
     required this.onApprove,
     required this.onDeliver,
@@ -212,6 +227,7 @@ class _RedemptionCard extends StatelessWidget {
   });
 
   final StaffRedemption item;
+  final bool readOnly;
   final bool submitting;
   final VoidCallback onApprove;
   final VoidCallback onDeliver;
@@ -253,28 +269,30 @@ class _RedemptionCard extends StatelessWidget {
                     label: item.reason!,
                     style: context.txt.caption),
               ],
-              const SizedBox(height: 12),
-              Wrap(spacing: 8, runSpacing: 8, children: <Widget>[
-                if (item.status == 'PENDING_PICKUP')
-                  HvpButton.primary(
-                      label: 'Duyệt',
-                      icon: HvpIcons.check,
-                      small: true,
-                      onPressed: submitting ? null : onApprove),
-                if (item.status == 'READY_PICKUP')
-                  HvpButton.gold(
-                      label: 'Giao quà',
-                      icon: HvpIcons.handover,
-                      small: true,
-                      onPressed: submitting ? null : onDeliver),
-                if (item.status == 'PENDING_PICKUP' ||
-                    item.status == 'READY_PICKUP')
-                  HvpButton.danger(
-                      label: 'Từ chối',
-                      icon: HvpIcons.block,
-                      small: true,
-                      onPressed: submitting ? null : onReject),
-              ]),
+              if (!readOnly) ...<Widget>[
+                const SizedBox(height: 12),
+                Wrap(spacing: 8, runSpacing: 8, children: <Widget>[
+                  if (item.status == 'PENDING_PICKUP')
+                    HvpButton.primary(
+                        label: 'Duyệt',
+                        icon: HvpIcons.check,
+                        small: true,
+                        onPressed: submitting ? null : onApprove),
+                  if (item.status == 'READY_PICKUP')
+                    HvpButton.gold(
+                        label: 'Giao quà',
+                        icon: HvpIcons.handover,
+                        small: true,
+                        onPressed: submitting ? null : onDeliver),
+                  if (item.status == 'PENDING_PICKUP' ||
+                      item.status == 'READY_PICKUP')
+                    HvpButton.danger(
+                        label: 'Từ chối',
+                        icon: HvpIcons.block,
+                        small: true,
+                        onPressed: submitting ? null : onReject),
+                ]),
+              ],
             ]),
       );
 }

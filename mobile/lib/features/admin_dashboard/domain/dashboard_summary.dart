@@ -6,6 +6,8 @@ class DashboardSummary {
       required this.rankDistribution,
       required this.marks,
       required this.retention,
+      required this.riskCount,
+      this.pendingRenewals = 0,
       required this.risks,
       required this.armory});
   final DashboardActivity activity;
@@ -14,6 +16,8 @@ class DashboardSummary {
   final List<DashboardRank> rankDistribution;
   final DashboardMarks marks;
   final DashboardRetention retention;
+  final int riskCount;
+  final int pendingRenewals;
   final List<DashboardRisk> risks;
   final DashboardArmory armory;
 }
@@ -25,13 +29,15 @@ class DashboardActivity {
       required this.attendanceRate,
       required this.weeklyActiveRate,
       required this.averageSessionsPerMember,
-      required this.attendanceSeries});
+      required this.attendanceSeries,
+      this.monthlyAttendanceSeries = const <DashboardAttendancePoint>[]});
   final int activeMembers;
   final int attendedMembers;
   final int attendanceRate;
   final int weeklyActiveRate;
   final double averageSessionsPerMember;
   final List<DashboardAttendancePoint> attendanceSeries;
+  final List<DashboardAttendancePoint> monthlyAttendanceSeries;
 }
 
 class DashboardAttendancePoint {
@@ -81,11 +87,13 @@ class DashboardMarks {
       {required this.issued,
       required this.redeemed,
       required this.circulating,
-      required this.giftCostVnd});
+      required this.giftCostVnd,
+      this.giftCostUnknownCount = 0});
   final int issued;
   final int redeemed;
   final int circulating;
-  final int giftCostVnd;
+  final String? giftCostVnd;
+  final int giftCostUnknownCount;
 }
 
 class DashboardRetention {
@@ -93,19 +101,61 @@ class DashboardRetention {
       {required this.renewalsCompleted,
       required this.renewalRequests,
       required this.renewalRate,
-      required this.comebackMembers});
+      required this.comebackMembers,
+      this.unknownCompletionCount = 0,
+      this.withStreakRate,
+      this.withoutStreakRate,
+      this.unknownStreakCount = 0,
+      this.classes = const [],
+      this.classUnknownPackages = 0});
   final int renewalsCompleted;
   final int renewalRequests;
   final int renewalRate;
   final int comebackMembers;
+  final int unknownCompletionCount;
+  final int? withStreakRate;
+  final int? withoutStreakRate;
+  final int unknownStreakCount;
+  final List<DashboardRenewalClass> classes;
+  final int classUnknownPackages;
+}
+
+class DashboardRenewalClass {
+  const DashboardRenewalClass(
+      {required this.id,
+      required this.name,
+      required this.total,
+      required this.renewed,
+      required this.rate});
+  final String id;
+  final String name;
+  final int total;
+  final int renewed;
+  final int rate;
 }
 
 class DashboardRisk {
   const DashboardRisk(
-      {required this.memberId, required this.fullName, required this.reasons});
+      {required this.memberId,
+      required this.fullName,
+      required this.reasons,
+      this.membershipName});
   final String memberId;
   final String fullName;
   final List<String> reasons;
+  final String? membershipName;
+}
+
+class DashboardRiskPage {
+  const DashboardRiskPage(
+      {required this.items,
+      required this.page,
+      required this.totalPages,
+      required this.total});
+  final List<DashboardRisk> items;
+  final int page;
+  final int totalPages;
+  final int total;
 }
 
 class DashboardRedemption {
@@ -131,7 +181,18 @@ class DashboardArmory {
 }
 
 abstract interface class AdminDashboardRepository {
-  Future<DashboardSummary> summary({required String period, String? branchId});
-  Future<List<DashboardRisk>> riskMembers({String? query, String? branchId});
-  Future<void> remindRiskMember(String memberId, {String? branchId});
+  Future<DashboardSummary> summary(
+      {required String period,
+      String? branchId,
+      String? date,
+      String? classId,
+      String? chartMonth,
+      List<String> branchIds = const []});
+  Future<DashboardRiskPage> riskMembers(
+      {String? query,
+      String? branchId,
+      int page = 1,
+      List<String> branchIds = const []});
+  Future<void> remindRiskMember(String memberId,
+      {String? branchId, List<String> branchIds = const []});
 }

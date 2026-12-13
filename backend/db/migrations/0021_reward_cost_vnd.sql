@@ -1,10 +1,11 @@
 -- =====================================================================
 -- 0021 - Gift cost price (spec v1.0, Armory)
 --   * rewards.cost_vnd: cost price of a gift, visible to admins only.
---   * redemptions.cost_vnd_snapshot: cost price when the order was placed,
---     so later price changes never rewrite the gift cost report.
+--   * redemptions.cost_vnd_snapshot is created by 0019 on fresh installations;
+--     the application records the price when the order is placed.
 -- Both were removed in 0001 while the admin armory and dashboard still use
--- them. Orders placed before this migration have no known cost and stay 0.
+-- them. Existing installations may already contain zero-valued snapshots;
+-- their original historical cost cannot be inferred.
 -- IF NOT EXISTS keeps a column that was added by hand.
 -- =====================================================================
 
