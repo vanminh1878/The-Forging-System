@@ -36,6 +36,13 @@ final adminDashboardProvider = FutureProvider.autoDispose<DashboardSummary>(
         branchIds: ref.watch(dashboardBranchesProvider),
         branchId: ref.watch(dashboardBranchProvider)));
 
+/// The dashboard hero and work queue use current data, independent of report filters.
+final dashboardOverviewProvider = FutureProvider.autoDispose<DashboardSummary>(
+    (ref) => ref.watch(adminDashboardRepositoryProvider).summary(
+        period: 'MONTH',
+        branchIds: ref.watch(dashboardBranchesProvider),
+        branchId: ref.watch(dashboardBranchProvider)));
+
 final dashboardRiskListProvider = FutureProvider.autoDispose.family<
         DashboardRiskPage,
         ({String? branchId, String? query, int page, String branches})>(

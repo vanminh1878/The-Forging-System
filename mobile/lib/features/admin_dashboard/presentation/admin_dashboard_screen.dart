@@ -6,6 +6,7 @@ import '../../../app/route_paths.dart';
 import '../../../core/branch/branch_providers.dart';
 import '../../../core/design/hvp_context.dart';
 import '../../../core/design/hvp_icons.dart';
+import '../../../core/design/rank_palette.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -13,14 +14,13 @@ import '../../../core/widgets/hvp_button.dart';
 import '../../../core/widgets/hvp_card.dart';
 import '../../../core/widgets/hvp_filter_chip.dart';
 import '../../../core/widgets/hvp_sub_nav.dart';
+import '../../../core/widgets/redemption_status_chip.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/stat_tile.dart';
 import '../../auth/presentation/providers/auth_controller.dart';
 import '../domain/dashboard_summary.dart';
 import 'admin_dashboard_providers.dart';
 import 'dashboard_risk_list_screen.dart';
-import 'risk_reminder_button.dart';
-import 'risk_reason_labels.dart';
 
 class AdminDashboardScreen extends ConsumerStatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -34,8 +34,13 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs = TabController(length: 3, vsync: this)
     ..addListener(() {
+      if (_tabs.index != _lastTab) {
+        _lastTab = _tabs.index;
+        if (_lastTab == 1) ref.invalidate(adminDashboardProvider);
+      }
       setState(() {});
     });
+  int _lastTab = 0;
 
   @override
   void dispose() {
@@ -49,25 +54,37 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
     final branchId = ref.watch(dashboardBranchProvider);
     final branchIds = ref.watch(dashboardBranchesProvider);
     final branches = ref.watch(branchesProvider).valueOrNull ?? const [];
+    final dashboard = ref.watch(adminDashboardProvider);
+    final overview = ref.watch(dashboardOverviewProvider);
     return AsyncBody<DashboardSummary>(
-      value: ref.watch(adminDashboardProvider),
+      value: dashboard,
+      skipError: true,
       onRetry: () => ref.invalidate(adminDashboardProvider),
       builder: (_, data) => RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(adminDashboardProvider);
-          await ref.read(adminDashboardProvider.future);
+          ref.invalidate(dashboardOverviewProvider);
+          await Future.wait(<Future<DashboardSummary>>[
+            ref.read(adminDashboardProvider.future),
+            ref.read(dashboardOverviewProvider.future),
+          ]);
         },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 112),
           children: <Widget>[
-            _Hero(
-                data: data,
-                name: ref.watch(authControllerProvider).user?.fullName,
-                onRisk: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                        builder: (_) => DashboardRiskListScreen(
-                            branchId: branchId, branchIds: branchIds)))),
+            if (overview.isLoading || overview.hasError || !overview.hasValue)
+              _ReportState(
+                  loading: overview.isLoading,
+                  onRetry: () => ref.invalidate(dashboardOverviewProvider))
+            else
+              _Hero(
+                  data: overview.requireValue,
+                  name: ref.watch(authControllerProvider).user?.fullName,
+                  onRisk: () => Navigator.of(context, rootNavigator: true).push(
+                      MaterialPageRoute<void>(
+                          builder: (_) => DashboardRiskListScreen(
+                              branchId: branchId, branchIds: branchIds)))),
             const SizedBox(height: 16),
             Align(
                 alignment: Alignment.centerLeft,
@@ -126,12 +143,17 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
                   },
                 )),
             const SizedBox(height: 12),
-            _TodoPanel(
-                data: data,
-                onRisk: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                        builder: (_) => DashboardRiskListScreen(
-                            branchId: branchId, branchIds: branchIds)))),
+            if (overview.isLoading || overview.hasError || !overview.hasValue)
+              _ReportState(
+                  loading: overview.isLoading,
+                  onRetry: () => ref.invalidate(dashboardOverviewProvider))
+            else
+              _TodoPanel(
+                  data: overview.requireValue,
+                  onRisk: () => Navigator.of(context, rootNavigator: true).push(
+                      MaterialPageRoute<void>(
+                          builder: (_) => DashboardRiskListScreen(
+                              branchId: branchId, branchIds: branchIds)))),
             const SizedBox(height: 16),
             Text('BIỂU ĐỒ & SỐ LIỆU', style: context.txt.label),
             Text(
@@ -239,27 +261,55 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
             ),
             const SizedBox(height: 8),
             if (_tabs.index == 0) ...<Widget>[
-              _Activity(data: data.activity, challenges: data.challenges),
+              _Activity(
+                  data: data.activity,
+                  challenges: data.challenges,
+                  loading: dashboard.isLoading,
+                  error: dashboard.hasError,
+                  onRetry: () => ref.invalidate(adminDashboardProvider)),
             ] else if (_tabs.index == 1) ...<Widget>[
-              _Retention(
-                  retention: data.retention,
-                  goal: data.weeklyGoal,
-                  activity: data.activity),
-              const SizedBox(height: 20),
-              _Risks(
-                risks: data.risks,
-                branchId: branchId,
-                branchIds: branchIds,
-                onViewAll: () =>
-                    Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => DashboardRiskListScreen(
-                      branchId: branchId, branchIds: branchIds),
-                )),
-              ),
+              if (dashboard.isLoading || dashboard.hasError)
+                _ReportState(
+                    loading: dashboard.isLoading,
+                    onRetry: () => ref.invalidate(adminDashboardProvider))
+              else ...<Widget>[
+                _Retention(
+                    retention: data.retention,
+                    goal: data.weeklyGoal,
+                    activity: data.activity),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: context.hvp.surface,
+                      foregroundColor: context.hvp.textPrimary,
+                      side: BorderSide(color: context.hvp.border),
+                      shape: const RoundedRectangleBorder(),
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    child: Text(
+                        'Xem ${data.riskCount} học viên có thể không gia hạn ›',
+                        textAlign: TextAlign.center,
+                        style: context.txt.titleS),
+                    onPressed: () => Navigator.of(context, rootNavigator: true)
+                        .push(MaterialPageRoute<void>(
+                      builder: (_) => DashboardRiskListScreen(
+                          branchId: branchId, branchIds: branchIds),
+                    )),
+                  ),
+                ),
+              ],
             ] else ...<Widget>[
-              _RanksAndMarks(ranks: data.rankDistribution, marks: data.marks),
-              const SizedBox(height: 20),
-              _Armory(armory: data.armory),
+              if (dashboard.isLoading || dashboard.hasError)
+                _ReportState(
+                    loading: dashboard.isLoading,
+                    onRetry: () => ref.invalidate(adminDashboardProvider))
+              else ...<Widget>[
+                _RanksAndMarks(ranks: data.rankDistribution, marks: data.marks),
+                const SizedBox(height: 20),
+                _Armory(armory: data.armory),
+              ],
             ],
           ],
         ),
@@ -369,21 +419,20 @@ class _Hero extends StatelessWidget {
   final String? name;
   @override
   Widget build(BuildContext context) => HvpCard(
-      highlighted: true,
-      child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text('TỔNG QUAN', style: context.txt.caption),
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+            Text('TỔNG QUAN HOẠT ĐỘNG', style: context.txt.label),
+            const SizedBox(height: 5),
             Text(
                 name != null && name!.trim().isNotEmpty
-                    ? 'Xin chào, ${name!.trim()}'
-                    : 'Xin chào',
+                    ? 'Xin chào, ${name!.trim()} 👋'
+                    : 'Xin chào 👋',
                 style: context.txt.titleL),
-            Text('Bức tranh hoạt động', style: context.txt.titleM),
-            const SizedBox(height: 4),
-            Text('Theo dõi học viên, giữ chân và vận hành phòng tập.',
+            const SizedBox(height: 8),
+            Text('Đây là bức tranh hoạt động của phòng tập.',
                 style: context.txt.bodySmall),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             IntrinsicHeight(
                 child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -392,10 +441,12 @@ class _Hero extends StatelessWidget {
                       child: _HeroMetric(
                           value: '${data.activity.weeklyActiveRate}%',
                           label: 'đi tập tuần này')),
+                  const SizedBox(width: 8),
                   Expanded(
                       child: _HeroMetric(
                           value: '${data.challenges.completionRate}%',
-                          label: 'hoàn thành challenge')),
+                          label: 'hoàn thành challenge tháng này')),
+                  const SizedBox(width: 8),
                   Expanded(
                       child: InkWell(
                           onTap: onRisk,
@@ -412,20 +463,30 @@ class _HeroMetric extends StatelessWidget {
   final String label;
   @override
   Widget build(BuildContext context) => Container(
-      padding: const EdgeInsets.all(8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
       color: context.hvp.surfaceHigh,
       child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(value, style: context.txt.titleM),
-            Text(label, style: context.txt.caption, maxLines: 2)
+            Text(value,
+                style: context.txt.titleL.copyWith(color: context.hvp.gold)),
+            const SizedBox(height: 5),
+            Text(label, style: context.txt.caption)
           ]));
 }
 
 class _Activity extends StatelessWidget {
-  const _Activity({required this.data, required this.challenges});
+  const _Activity(
+      {required this.data,
+      required this.challenges,
+      required this.loading,
+      required this.error,
+      required this.onRetry});
   final DashboardActivity data;
   final DashboardChallenges challenges;
+  final bool loading;
+  final bool error;
+  final VoidCallback onRetry;
   @override
   Widget build(BuildContext context) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
@@ -433,40 +494,67 @@ class _Activity extends StatelessWidget {
             series: data.attendanceSeries,
             monthlySeries: data.monthlyAttendanceSeries),
         const SizedBox(height: 12),
-        const SectionHeader(title: 'Hoạt động học viên', icon: HvpIcons.chart),
-        const SizedBox(height: 8),
-        Row(children: <Widget>[
-          Expanded(
-              child: StatTile(
-                  label: 'Học viên active',
-                  value: data.activeMembers,
-                  icon: HvpIcons.users)),
-          const SizedBox(width: 8),
-          Expanded(
-              child: StatTile(
-                  label: 'Đã đi tập',
-                  value: data.attendedMembers,
-                  unit: 'người',
-                  icon: HvpIcons.calendarCheck))
-        ]),
-        const SizedBox(height: 8),
-        HvpCard(
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-              _MetricRow(
-                  label: 'Tỷ lệ đi tập trong kỳ',
-                  value: '${data.attendanceRate}%'),
-              const Divider(height: 1),
-              _MetricRow(
-                  label: 'TB buổi mỗi học viên',
-                  value: data.averageSessionsPerMember.toStringAsFixed(1)),
-              const Divider(height: 1),
-              _MetricRow(
-                  label: 'Hoàn thành challenge',
-                  value: '${challenges.completionRate}%'),
-            ]))
+        if (loading || error)
+          _ReportState(loading: loading, onRetry: onRetry)
+        else ...<Widget>[
+          const SectionHeader(
+              title: 'Hoạt động học viên', icon: HvpIcons.chart),
+          const SizedBox(height: 8),
+          Row(children: <Widget>[
+            Expanded(
+                child: StatTile(
+                    label: 'Học viên active',
+                    value: data.activeMembers,
+                    icon: HvpIcons.users)),
+            const SizedBox(width: 8),
+            Expanded(
+                child: StatTile(
+                    label: 'Đã đi tập',
+                    value: data.attendedMembers,
+                    unit: 'người',
+                    icon: HvpIcons.calendarCheck))
+          ]),
+          const SizedBox(height: 8),
+          HvpCard(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                _MetricRow(
+                    label: 'Tỷ lệ đi tập trong kỳ',
+                    value: '${data.attendanceRate}%'),
+                const Divider(height: 1),
+                _MetricRow(
+                    label: 'TB buổi mỗi học viên',
+                    value: data.averageSessionsPerMember.toStringAsFixed(1)),
+                const Divider(height: 1),
+                _MetricRow(
+                    label: 'Hoàn thành challenge',
+                    value: '${challenges.completionRate}%'),
+              ])),
+        ],
       ]);
+}
+
+class _ReportState extends StatelessWidget {
+  const _ReportState({required this.loading, required this.onRetry});
+  final bool loading;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => HvpCard(
+        child: SizedBox(
+          width: double.infinity,
+          child: loading
+              ? const Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
+                  CircularProgressIndicator(),
+                  SizedBox(height: 8),
+                  Text('Đang tải số liệu…'),
+                ])
+              : TextButton(
+                  onPressed: onRetry,
+                  child: const Text('Không tải được số liệu · Thử lại')),
+        ),
+      );
 }
 
 class _AttendanceChart extends ConsumerStatefulWidget {
@@ -511,6 +599,7 @@ class _AttendanceChartState extends ConsumerState<_AttendanceChart> {
   @override
   Widget build(BuildContext context) {
     final points = _monthly ? widget.monthlySeries : widget.series;
+    final dashboard = ref.watch(adminDashboardProvider);
     final max = points.fold(
         0, (value, point) => value > point.count ? value : point.count);
     return HvpCard(
@@ -629,7 +718,28 @@ class _AttendanceChartState extends ConsumerState<_AttendanceChart> {
                     : 'Số lượt check-in được Coach xác nhận trong kỳ.',
                 style: context.txt.bodySmall),
             const SizedBox(height: 14),
-            if (points.isEmpty)
+            if (dashboard.isLoading)
+              const SizedBox(
+                height: 144,
+                child: Center(
+                    child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                      CircularProgressIndicator(),
+                      SizedBox(height: 12),
+                      Text('Đang tải biểu đồ đi học…'),
+                    ])),
+              )
+            else if (dashboard.hasError)
+              SizedBox(
+                height: 144,
+                child: Center(
+                    child: TextButton(
+                  onPressed: () => ref.invalidate(adminDashboardProvider),
+                  child: const Text('Không tải được biểu đồ · Thử lại'),
+                )),
+              )
+            else if (points.isEmpty)
               const EmptyState(
                   icon: HvpIcons.chart, title: 'Chưa có dữ liệu điểm danh')
             else if (_monthly)
@@ -717,7 +827,10 @@ class _AttendanceChartState extends ConsumerState<_AttendanceChart> {
                       ],
                     )),
               ),
-            if (!_monthly && points.isNotEmpty) ...<Widget>[
+            if (!dashboard.isLoading &&
+                !dashboard.hasError &&
+                !_monthly &&
+                points.isNotEmpty) ...<Widget>[
               const SizedBox(height: 8),
               _MetricRow(
                   label: 'Trung bình mỗi ngày',
@@ -786,7 +899,7 @@ class _RanksAndMarks extends StatelessWidget {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                Text('PHÂN BỐ HẠNG', style: context.txt.label),
+                Text('HỌC VIÊN THEO HẠNG', style: context.txt.titleM),
                 Text('Ảnh chụp hiện tại, không phụ thuộc kỳ.',
                     style: context.txt.caption),
                 const SizedBox(height: 10),
@@ -795,31 +908,43 @@ class _RanksAndMarks extends StatelessWidget {
                       padding: const EdgeInsets.only(bottom: 7),
                       child: Row(children: <Widget>[
                         SizedBox(
-                            width: 28,
-                            child:
-                                Text('${rank.order}', style: context.txt.mono)),
+                            width: 38,
+                            child: Text(
+                                rank.order >= 1 &&
+                                        rank.order <= kRomanNumerals.length
+                                    ? kRomanNumerals[rank.order - 1]
+                                    : '${rank.order}',
+                                style: context.txt.mono)),
                         Expanded(
                             child: TweenAnimationBuilder<double>(
+                                key: ValueKey('rank-${rank.order}'),
                                 tween: Tween<double>(
                                     begin: 0,
                                     end: max == 0 ? 0 : rank.count / max),
                                 duration:
                                     MediaQuery.disableAnimationsOf(context)
                                         ? Duration.zero
-                                        : const Duration(milliseconds: 600),
+                                        : const Duration(milliseconds: 800),
+                                curve: Curves.easeOut,
                                 builder: (context, value, _) =>
                                     LinearProgressIndicator(
-                                        value: value, minHeight: 7))),
+                                        semanticsLabel:
+                                            '${rank.name}, ${rank.count} học viên',
+                                        color: context.hvp.gold,
+                                        backgroundColor:
+                                            context.hvp.surfaceHighest,
+                                        value: value,
+                                        minHeight: 7))),
                         const SizedBox(width: 10),
                         Text('${rank.count}', style: context.txt.mono)
                       ]))
               ])),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           HvpCard(
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                Text('HVP MARKS & CHI PHÍ QUÀ', style: context.txt.label),
+                Text('HVP MARKS & CHI PHÍ QUÀ', style: context.txt.titleM),
                 const SizedBox(height: 6),
                 Text(
                     'Marks là điểm đổi quà. Số phát và đổi được tính trong kỳ đã chọn.',
@@ -828,12 +953,15 @@ class _RanksAndMarks extends StatelessWidget {
                 _MetricRow(
                     label: 'Marks đã phát cho học viên',
                     value: formatInt(marks.issued)),
+                const Divider(height: 1),
                 _MetricRow(
                     label: 'Marks đã đổi lấy quà',
                     value: formatInt(marks.redeemed)),
+                const Divider(height: 1),
                 _MetricRow(
                     label: 'Marks học viên còn đang giữ',
                     value: formatInt(marks.circulating)),
+                const Divider(height: 1),
                 _MetricRow(
                     label: marks.giftCostUnknownCount > 0
                         ? 'Giá vốn đã biết (VNĐ)'
@@ -860,73 +988,46 @@ class _Retention extends StatelessWidget {
   Widget build(BuildContext context) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
         const SectionHeader(title: 'Gia hạn & quay lại', icon: HvpIcons.ticket),
-        const SizedBox(height: 8),
-        HvpCard(
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        const SizedBox(height: 12),
+        _RenewalClassChart(retention: retention),
+        const SizedBox(height: 12),
+        IntrinsicHeight(
+            child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-              Text('TỶ LỆ GIA HẠN THEO LỚP', style: context.txt.label),
-              const SizedBox(height: 8),
-              if (retention.classes.isEmpty)
-                Text('Chưa có dữ liệu lớp phù hợp trong kỳ.',
-                    style: context.txt.bodySmall)
-              else
-                for (final item in retention.classes)
-                  Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Row(children: <Widget>[
-                        Expanded(
-                            flex: 3,
-                            child:
-                                Text(item.name, style: context.txt.bodySmall)),
-                        const SizedBox(width: 8),
-                        Expanded(
-                            flex: 2,
-                            child: LinearProgressIndicator(
-                                value: item.rate / 100)),
-                        const SizedBox(width: 8),
-                        Text('${item.rate}%', style: context.txt.bodySmall),
-                      ])),
-              if (retention.classUnknownPackages > 0)
-                Text(
-                    '${retention.classUnknownPackages} gói chưa xác định được lớp lịch sử.',
-                    style: context.txt.caption),
+              Expanded(
+                  child: HvpCard(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                    Text('GIA HẠN · CÓ STREAK', style: context.txt.titleS),
+                    const SizedBox(height: 8),
+                    Text(
+                        retention.withStreakRate == null
+                            ? 'Chưa xác định'
+                            : '${retention.withStreakRate}%',
+                        style: context.txt.titleM),
+                  ]))),
+              const SizedBox(width: 8),
+              Expanded(
+                  child: HvpCard(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                    Text('GIA HẠN · KHÔNG STREAK', style: context.txt.titleS),
+                    const SizedBox(height: 8),
+                    Text(
+                        retention.withoutStreakRate == null
+                            ? 'Chưa xác định'
+                            : '${retention.withoutStreakRate}%',
+                        style: context.txt.titleM),
+                  ]))),
             ])),
-        const SizedBox(height: 8),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-          Expanded(
-              child: HvpCard(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                Text('GIA HẠN · CÓ STREAK', style: context.txt.label),
-                const SizedBox(height: 8),
-                Text(
-                    retention.withStreakRate == null
-                        ? 'Chưa xác định'
-                        : '${retention.withStreakRate}%',
-                    style: context.txt.bodySmall),
-              ]))),
-          const SizedBox(width: 8),
-          Expanded(
-              child: HvpCard(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                Text('GIA HẠN · KHÔNG STREAK', style: context.txt.label),
-                const SizedBox(height: 8),
-                Text(
-                    retention.withoutStreakRate == null
-                        ? 'Chưa xác định'
-                        : '${retention.withoutStreakRate}%',
-                    style: context.txt.bodySmall),
-              ]))),
-        ]),
         if (retention.unknownStreakCount > 0)
           Text(
               '${retention.unknownStreakCount} gói chưa có snapshot streak, không tính vào hai nhóm.',
               style: context.txt.caption),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         _RetentionChart(retention: retention),
         if (retention.unknownCompletionCount > 0)
           Padding(
@@ -935,27 +1036,122 @@ class _Retention extends StatelessWidget {
                 '${retention.unknownCompletionCount} gói hết buổi cũ chưa có thời điểm hoàn tất, không thể xếp vào kỳ.',
                 style: context.txt.caption),
           ),
+        const SizedBox(height: 12),
         HvpCard(
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-              Text('GIỮ NHỊP TẬP', style: context.txt.label),
+              Text('GIỮ NHỊP TẬP', style: context.txt.titleM),
               Text('Mục tiêu tuần và streak là số liệu hiện tại.',
                   style: context.txt.caption),
               const SizedBox(height: 8),
               _MetricRow(label: 'Đạt 3 buổi / tuần', value: '${goal.hitRate}%'),
+              const Divider(height: 1),
               _MetricRow(
                   label: 'TB buổi mỗi học viên',
                   value: activity.averageSessionsPerMember.toStringAsFixed(1)),
+              const Divider(height: 1),
               _MetricRow(
                   label: 'Streak từ 4 / 8 / 12 tuần',
                   value:
                       '${goal.streakRetention.weeks4}% · ${goal.streakRetention.weeks8}% · ${goal.streakRetention.weeks12}%'),
+              const Divider(height: 1),
               _MetricRow(
                   label: 'Quay lại sau ≥14 ngày vắng',
                   value: '${retention.comebackMembers} người'),
             ]))
       ]);
+}
+
+class _RenewalClassChart extends ConsumerWidget {
+  const _RenewalClassChart({required this.retention});
+  final DashboardRetention retention;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selectedBranches = ref.watch(dashboardBranchesProvider);
+    final singleBranch = ref.watch(dashboardBranchProvider);
+    final branches = selectedBranches.isNotEmpty
+        ? selectedBranches
+        : <String>[if (singleBranch != null) singleBranch];
+    final directory = ref.watch(dashboardClassesProvider);
+    final entries = <String, DashboardRenewalClass>{
+      for (final item in retention.classes) item.id: item,
+    };
+    final available = directory.valueOrNull ?? const [];
+    final missing = available
+        .where((item) =>
+            (branches.isEmpty || branches.contains(item.branchId)) &&
+            !entries.containsKey(item.id))
+        .toList(growable: false);
+    return HvpCard(
+      child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text('TỶ LỆ GIA HẠN THEO LỚP', style: context.txt.titleM),
+            const SizedBox(height: 6),
+            Text('Tỷ lệ gói hết hiệu lực trong kỳ có gói nối tiếp.',
+                style: context.txt.bodySmall),
+            const SizedBox(height: 12),
+            for (final item in retention.classes)
+              _RenewalClassBar(
+                  name: item.name,
+                  rate: item.rate,
+                  total: item.total,
+                  renewed: item.renewed),
+            for (final item in missing) _RenewalClassBar(name: item.name),
+            if (directory.isLoading && available.isEmpty)
+              const LinearProgressIndicator()
+            else if (directory.hasError)
+              TextButton(
+                onPressed: () => ref.invalidate(dashboardClassesProvider),
+                child: const Text('Không tải được danh sách lớp · Thử lại'),
+              )
+            else if (entries.isEmpty && missing.isEmpty)
+              Text('Không có lớp hoặc dữ liệu phù hợp với bộ lọc.',
+                  style: context.txt.bodySmall),
+            if (retention.classUnknownPackages > 0)
+              Text(
+                  '${retention.classUnknownPackages} gói chưa xác định được lớp lịch sử.',
+                  style: context.txt.caption),
+          ]),
+    );
+  }
+}
+
+class _RenewalClassBar extends StatelessWidget {
+  const _RenewalClassBar(
+      {required this.name, this.rate, this.total, this.renewed});
+  final String name;
+  final int? rate;
+  final int? total;
+  final int? renewed;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Semantics(
+          label: rate == null
+              ? '$name: chưa có dữ liệu'
+              : '$name: $rate%, $renewed trên $total học viên',
+          child: Row(children: <Widget>[
+            Expanded(flex: 4, child: Text(name, style: context.txt.bodySmall)),
+            const SizedBox(width: 10),
+            Expanded(
+                flex: 5,
+                child: LinearProgressIndicator(
+                  value: rate == null ? 0 : (rate! / 100).clamp(0.0, 1.0),
+                  backgroundColor: context.hvp.borderStrong,
+                  minHeight: 8,
+                )),
+            const SizedBox(width: 8),
+            SizedBox(
+                width: 48,
+                child: Text(rate == null ? '—' : '$rate%',
+                    textAlign: TextAlign.end, style: context.txt.bodySmall)),
+          ]),
+        ),
+      );
 }
 
 class _MetricRow extends StatelessWidget {
@@ -995,7 +1191,7 @@ class _RetentionChart extends StatelessWidget {
       child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text('GIA HẠN & GIỮ CHÂN', style: context.txt.label),
+            Text('GIA HẠN & GIỮ CHÂN', style: context.txt.titleM),
             const SizedBox(height: 5),
             Text('Tỷ lệ gói hết hiệu lực trong kỳ có gói nối tiếp.',
                 style: context.txt.bodySmall),
@@ -1015,115 +1211,53 @@ class _RetentionChart extends StatelessWidget {
   }
 }
 
-class _Risks extends ConsumerWidget {
-  const _Risks(
-      {required this.risks,
-      required this.branchId,
-      required this.branchIds,
-      required this.onViewAll});
-  final List<DashboardRisk> risks;
-  final String? branchId;
-  final List<String> branchIds;
-  final VoidCallback onViewAll;
-  @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-        const SectionHeader(
-            title: 'Nguy cơ không gia hạn', icon: HvpIcons.warning),
-        const SizedBox(height: 8),
-        if (risks.isEmpty)
-          const EmptyState(
-              icon: HvpIcons.checkCircle, title: 'Chưa có học viên cần nhắc')
-        else
-          for (final risk in risks.take(3))
-            Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: HvpCard(
-                    accent: context.hvp.red,
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(risk.fullName, style: context.txt.titleS),
-                          if (risk.membershipName != null)
-                            Text('${risk.membershipName} · Đang hoạt động',
-                                style: context.txt.caption),
-                          const SizedBox(height: 4),
-                          RiskReasonLabels(reasons: risk.reasons),
-                          const SizedBox(height: 10),
-                          RiskReminderButton(
-                              memberId: risk.memberId,
-                              branchId: branchId,
-                              branchIds: branchIds)
-                        ]))),
-        if (risks.isNotEmpty) ...<Widget>[
-          const SizedBox(height: 4),
-          HvpButton.secondary(
-              label: 'Xem tất cả học viên',
-              icon: HvpIcons.search,
-              onPressed: onViewAll),
-        ]
-      ]);
-}
-
 class _Armory extends StatelessWidget {
   const _Armory({required this.armory});
   final DashboardArmory armory;
   @override
-  Widget build(BuildContext context) =>
-      Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-        const SectionHeader(
-            title: 'Kho quà & lịch sử đổi', icon: HvpIcons.gift),
-        const SizedBox(height: 8),
-        Row(children: <Widget>[
-          Expanded(
-              child: StatTile(
-                  label: 'Chờ giao',
-                  value: armory.pendingRedemptions,
-                  icon: HvpIcons.handover)),
-          const SizedBox(width: 8),
-          Expanded(
-              child: StatTile(
-                  label: 'Đã giao',
-                  value: armory.deliveredRedemptions,
-                  icon: HvpIcons.checks))
-        ]),
-        const SizedBox(height: 8),
-        HvpCard(
-            child: Text(
-                'Tồn kho toàn hệ thống: ${armory.totalStock} quà · hết hàng: ${armory.outOfStockRewards}',
-                style: context.txt.bodySmall)),
-        const SizedBox(height: 8),
-        HvpCard(
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-              Text('TỔNG HỢP ĐỔI QUÀ', style: context.txt.label),
-              const SizedBox(height: 8),
-              Text('Tối đa 8 nhóm quà và trạng thái trong kỳ.',
-                  style: context.txt.bodySmall),
-              const SizedBox(height: 8),
-              if (armory.history.isEmpty)
-                Text('Chưa có lượt đổi quà trong kỳ.',
-                    style: context.txt.bodySmall)
-              else
-                for (final item in armory.history)
-                  Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: <Widget>[
-                            Expanded(
-                                child: Text(item.rewardName,
-                                    style: context.txt.body)),
-                            Text('${item.count} · ${item.status}',
-                                style: context.txt.caption)
-                          ])),
-              const SizedBox(height: 12),
-              HvpButton.secondary(
-                label: 'Xem lịch sử đổi quà',
-                icon: HvpIcons.gift,
-                onPressed: () => context.push(AdminPaths.armoryHistory),
-              ),
-            ]))
-      ]);
+  Widget build(BuildContext context) => HvpCard(
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+            Text('KHO QUÀ & TỔNG HỢP ĐỔI', style: context.txt.titleM),
+            const SizedBox(height: 8),
+            _MetricRow(
+                label: 'Tồn kho / loại hết hàng',
+                value: '${armory.totalStock} / ${armory.outOfStockRewards}'),
+            Text('Tồn kho toàn hệ thống.', style: context.txt.caption),
+            const Divider(height: 12),
+            _MetricRow(
+                label: 'Đơn chờ giao / đã giao trong kỳ',
+                value:
+                    '${armory.pendingRedemptions} / ${armory.deliveredRedemptions}'),
+            Text('Đơn chờ giao là số hiện tại.', style: context.txt.caption),
+            const Divider(height: 12),
+            Text('Tối đa 8 nhóm quà và trạng thái trong kỳ.',
+                style: context.txt.bodySmall),
+            const SizedBox(height: 8),
+            if (armory.history.isEmpty)
+              Text('Chưa có lượt đổi quà trong kỳ.',
+                  style: context.txt.bodySmall)
+            else
+              for (final item in armory.history)
+                Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: <Widget>[
+                          Expanded(
+                              child: Text(item.rewardName,
+                                  style: context.txt.body)),
+                          Text(
+                              '${item.count} · ${redemptionStatusLabel(item.status)}',
+                              style: context.txt.caption)
+                        ])),
+            const SizedBox(height: 12),
+            HvpButton.secondary(
+              label: 'Xem lịch sử đổi quà',
+              icon: HvpIcons.gift,
+              expand: true,
+              onPressed: () => context.push(AdminPaths.armoryHistory),
+            ),
+          ]));
 }

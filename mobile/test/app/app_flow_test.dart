@@ -9,6 +9,7 @@ import 'package:hvp_forging/core/storage/storage_providers.dart';
 import 'package:hvp_forging/core/storage/token_store.dart';
 import 'package:hvp_forging/core/widgets/entrance.dart';
 import 'package:hvp_forging/core/widgets/hvp_button.dart';
+import 'package:hvp_forging/core/widgets/hvp_app_bar.dart';
 import 'package:hvp_forging/core/widgets/hvp_nav_bar.dart';
 import 'package:hvp_forging/features/auth/domain/auth_user.dart';
 import 'package:hvp_forging/features/auth/presentation/providers/auth_providers.dart';
@@ -180,6 +181,21 @@ Finder _navLabel(String label) =>
     find.descendant(of: find.byType(HvpNavBar), matching: find.text(label));
 
 void main() {
+  testWidgets('dashboard risk page replaces shell header and returns',
+      (tester) async {
+    await _pumpApp(
+        tester, FakeAuthRepository(restored: makeUser(AppRole.admin)));
+    await tester.tap(find.text('nguy cơ không gia hạn ›'));
+    await tester.pumpAndSettle();
+    expect(find.byType(HvpAppBar), findsOneWidget);
+    expect(find.text('CÓ THỂ KHÔNG GIA HẠN'), findsOneWidget);
+    expect(find.text('DASHBOARD'), findsNothing);
+    expect(find.byType(HvpNavBar), findsNothing);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('DASHBOARD'), findsOneWidget);
+    expect(find.byType(HvpNavBar), findsOneWidget);
+  });
   testWidgets('admin dashboard opens read-only redemption history and returns',
       (tester) async {
     await _pumpApp(
@@ -192,7 +208,8 @@ void main() {
     expect(find.text('GIAO QUÀ'), findsNothing);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    expect(find.text('Bức tranh hoạt động'), findsOneWidget);
+    expect(
+        find.text('Đây là bức tranh hoạt động của phòng tập.'), findsOneWidget);
   });
 
   testWidgets('without a session the app shows the login screen',

@@ -4,16 +4,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hvp_forging/core/config/app_config.dart';
+import 'package:hvp_forging/core/design/hvp_context.dart';
 import 'package:hvp_forging/core/network/api_client.dart';
 import 'package:hvp_forging/core/network/dio_factory.dart';
 import 'package:hvp_forging/core/storage/token_store.dart';
 import 'package:hvp_forging/core/widgets/hvp_sub_nav.dart';
+import 'package:hvp_forging/core/widgets/hvp_card.dart';
+import 'package:hvp_forging/core/widgets/hvp_button.dart';
 import 'package:hvp_forging/features/admin_dashboard/data/admin_dashboard_repository_impl.dart';
 import 'package:hvp_forging/features/admin_dashboard/domain/dashboard_summary.dart';
 import 'package:hvp_forging/features/admin_dashboard/presentation/admin_dashboard_providers.dart';
 import 'package:hvp_forging/features/admin_dashboard/presentation/admin_dashboard_screen.dart';
 import 'package:hvp_forging/features/admin_dashboard/presentation/dashboard_risk_list_screen.dart';
 import 'package:hvp_forging/features/admin_dashboard/presentation/risk_reminder_button.dart';
+import 'package:hvp_forging/features/class_admin/domain/class_models.dart';
 
 import '../../helpers/scripted_adapter.dart';
 import '../../helpers/test_harness.dart';
@@ -49,7 +53,16 @@ DashboardSummary _summary() => const DashboardSummary(
           renewalsCompleted: 4,
           renewalRequests: 6,
           renewalRate: 67,
-          comebackMembers: 2),
+          comebackMembers: 2,
+          classes: <DashboardRenewalClass>[
+            DashboardRenewalClass(
+                id: 'class-1',
+                name: 'Lớp có dữ liệu',
+                total: 4,
+                renewed: 3,
+                rate: 75),
+          ],
+          classUnknownPackages: 2),
       riskCount: 1,
       risks: <DashboardRisk>[
         DashboardRisk(
@@ -104,6 +117,35 @@ class _PendingReminderRepository extends _FakeDashboardRepository {
   }
 }
 
+class _NoCohortDashboardRepository extends _FakeDashboardRepository {
+  @override
+  Future<DashboardSummary> summary(
+      {required String period,
+      String? branchId,
+      String? date,
+      String? classId,
+      String? chartMonth,
+      List<String> branchIds = const []}) async {
+    final data = _summary();
+    return DashboardSummary(
+      activity: data.activity,
+      weeklyGoal: data.weeklyGoal,
+      challenges: data.challenges,
+      rankDistribution: data.rankDistribution,
+      marks: data.marks,
+      retention: const DashboardRetention(
+          renewalsCompleted: 0,
+          renewalRequests: 0,
+          renewalRate: 0,
+          comebackMembers: 0,
+          classUnknownPackages: 2),
+      riskCount: data.riskCount,
+      risks: data.risks,
+      armory: data.armory,
+    );
+  }
+}
+
 class _PagedRiskRepository extends _FakeDashboardRepository {
   @override
   Future<DashboardRiskPage> riskMembers(
@@ -125,6 +167,333 @@ class _PagedRiskRepository extends _FakeDashboardRepository {
 }
 
 void main() {
+  for (final tab in <(String?, String)>[
+    (null, 'HOẠT ĐỘNG HỌC VIÊN'),
+    ('GIA HẠN & GIỮ CHÂN', 'TỶ LỆ GIA HẠN THEO LỚP'),
+    ('ĐIỂM & HẠNG', 'HVP MARKS & CHI PHÍ QUÀ'),
+  ]) {
+    testWidgets('period reload hides stale report for ${tab.$2}',
+        (tester) async {
+      final request = Completer<DashboardSummary>();
+      var attempts = 0;
+      await pumpHvp(tester, const Scaffold(body: AdminDashboardScreen()),
+          overrides: <Override>[
+            adminDashboardProvider.overrideWith((ref) {
+              if (ref.watch(dashboardPeriodProvider) != 'DAY') {
+                return Future.value(_summary());
+              }
+              attempts++;
+              return attempts == 1 ? request.future : Future.value(_summary());
+            }),
+            dashboardOverviewProvider.overrideWith((ref) async => _summary()),
+            dashboardClassesProvider.overrideWith((ref) async => []),
+          ]);
+      await tester.pumpAndSettle();
+      if (tab.$1 != null) {
+        final target = find.text(tab.$1!);
+        await tester.scrollUntilVisible(target, 250,
+            scrollable: find.byType(Scrollable).first);
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+      final container = ProviderScope.containerOf(
+          tester.element(find.byType(AdminDashboardScreen)));
+      container.read(dashboardPeriodProvider.notifier).state = 'DAY';
+      await tester.pump();
+      expect(find.text('Đang tải số liệu…', skipOffstage: false), findsWidgets);
+      expect(find.text('TỔNG QUAN HOẠT ĐỘNG', skipOffstage: false),
+          findsOneWidget);
+      expect(find.text('VIỆC CẦN XỬ LÝ', skipOffstage: false), findsOneWidget);
+      expect(find.text(tab.$2, skipOffstage: false), findsNothing);
+      request.completeError(StateError('network'));
+      await tester.pumpAndSettle();
+      final retry = find.text('Không tải được số liệu · Thử lại', skipOffstage: false).first;
+      await tester.ensureVisible(retry);
+      await tester.pumpAndSettle();
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+      expect(attempts, 2);
+      expect(find.text(tab.$2, skipOffstage: false), findsOneWidget);
+    });
+  }
+  testWidgets('armory summary fills card and shows real stock and totals',
+      (tester) async {
+    await pumpHvp(tester, const Scaffold(body: AdminDashboardScreen()),
+        overrides: <Override>[
+          adminDashboardRepositoryProvider
+              .overrideWithValue(_FakeDashboardRepository()),
+          dashboardClassesProvider.overrideWith((ref) async => []),
+        ]);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('ĐIỂM & HẠNG'), 250,
+        scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('ĐIỂM & HẠNG'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ĐIỂM & HẠNG'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('KHO QUÀ & TỔNG HỢP ĐỔI'), 200,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('12 / 1'), findsOneWidget);
+    expect(find.text('2 / 5'), findsOneWidget);
+    expect(find.text('Găng tập'), findsOneWidget);
+    final button = find.byWidgetPredicate((widget) =>
+        widget is HvpButton && widget.label == 'Xem lịch sử đổi quà');
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    final card =
+        find.ancestor(of: button, matching: find.byType(HvpCard)).first;
+    expect(tester.getSize(button).width,
+        closeTo(tester.getSize(card).width - 32, 2));
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('rank bars use roman numerals and animate real counts',
+      (tester) async {
+    final base = _summary();
+    final data = DashboardSummary(
+      activity: base.activity,
+      weeklyGoal: base.weeklyGoal,
+      challenges: base.challenges,
+      rankDistribution: List.generate(
+          7,
+          (index) => DashboardRank(
+              order: index + 1,
+              name: 'Hạng ${index + 1}',
+              count: index == 0 ? 0 : index + 1)),
+      marks: base.marks,
+      retention: base.retention,
+      riskCount: base.riskCount,
+      risks: base.risks,
+      armory: base.armory,
+    );
+    await pumpHvp(tester, const Scaffold(body: AdminDashboardScreen()),
+        overrides: <Override>[
+          adminDashboardProvider.overrideWith((ref) async => data),
+          dashboardOverviewProvider.overrideWith((ref) async => data),
+          dashboardClassesProvider.overrideWith((ref) async => []),
+        ]);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('ĐIỂM & HẠNG'), 250,
+        scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('ĐIỂM & HẠNG'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ĐIỂM & HẠNG'));
+    await tester.pump();
+    final bar = find.byWidgetPredicate((widget) =>
+        widget is LinearProgressIndicator &&
+        widget.semanticsLabel == 'Hạng 7, 7 học viên');
+    expect(tester.widget<LinearProgressIndicator>(bar).value, 0);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.widget<LinearProgressIndicator>(bar).value, greaterThan(0));
+    expect(tester.widget<LinearProgressIndicator>(bar).value, lessThan(1));
+    await tester.pumpAndSettle();
+    expect(tester.widget<LinearProgressIndicator>(bar).value, 1);
+    final emptyBar = find.byWidgetPredicate((widget) =>
+        widget is LinearProgressIndicator &&
+        widget.semanticsLabel == 'Hạng 1, 0 học viên');
+    final empty = tester.widget<LinearProgressIndicator>(emptyBar);
+    final colors = tester.element(emptyBar).hvp;
+    expect(empty.value, 0);
+    expect(empty.color, colors.gold);
+    expect(empty.backgroundColor, colors.surfaceHighest);
+    for (final numeral in ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII']) {
+      expect(find.text(numeral), findsOneWidget);
+    }
+  });
+  testWidgets(
+      'attendance chart shows loading and retry when filter reload fails',
+      (tester) async {
+    final request = Completer<DashboardSummary>();
+    var attempts = 0;
+    await pumpHvp(tester, const Scaffold(body: AdminDashboardScreen()),
+        overrides: <Override>[
+          adminDashboardProvider.overrideWith((ref) {
+            final month = ref.watch(dashboardChartMonthProvider);
+            if (month == null) return Future.value(_summary());
+            attempts++;
+            return attempts == 1 ? request.future : Future.value(_summary());
+          }),
+          dashboardOverviewProvider.overrideWith((ref) async => _summary()),
+          dashboardClassesProvider.overrideWith((ref) async => []),
+        ]);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('HỌC VIÊN ĐI HỌC'), 200,
+        scrollable: find.byType(Scrollable).first);
+    final container = ProviderScope.containerOf(
+        tester.element(find.byType(AdminDashboardScreen)));
+    container.read(dashboardChartMonthProvider.notifier).state = '2026-01';
+    await tester.pump();
+    expect(find.text('Đang tải biểu đồ đi học…'), findsOneWidget);
+    expect(find.text('Trung bình mỗi ngày'), findsNothing);
+    request.completeError(StateError('network'));
+    await tester.pumpAndSettle();
+    final retry = find.text('Không tải được biểu đồ · Thử lại');
+    expect(retry, findsOneWidget);
+    await tester.ensureVisible(retry);
+    await tester.pumpAndSettle();
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(attempts, 2);
+    expect(find.text('Không tải được biểu đồ · Thử lại'), findsNothing);
+    expect(find.text('Trung bình mỗi ngày'), findsOneWidget);
+  });
+  testWidgets('entering retention refreshes summary before displaying rates',
+      (tester) async {
+    var calls = 0;
+    final refresh = Completer<DashboardSummary>();
+    await pumpHvp(tester, const Scaffold(body: AdminDashboardScreen()),
+        overrides: <Override>[
+          adminDashboardProvider.overrideWith((ref) {
+            calls++;
+            return calls == 1 ? Future.value(_summary()) : refresh.future;
+          }),
+          dashboardOverviewProvider.overrideWith((ref) async => _summary()),
+          dashboardClassesProvider.overrideWith((ref) async => []),
+        ]);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('GIA HẠN & GIỮ CHÂN'), 250,
+        scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('GIA HẠN & GIỮ CHÂN'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('GIA HẠN & GIỮ CHÂN'));
+    await tester.pump();
+    expect(calls, 2);
+    expect(find.byType(CircularProgressIndicator), findsWidgets);
+    expect(find.text('TỶ LỆ GIA HẠN THEO LỚP'), findsNothing);
+    refresh.complete(_summary());
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('GIA HẠN · KHÔNG STREAK'), 200,
+        scrollable: find.byType(Scrollable).first);
+    final withStreak = find
+        .ancestor(
+            of: find.text('GIA HẠN · CÓ STREAK'),
+            matching: find.byType(HvpCard))
+        .first;
+    final withoutStreak = find
+        .ancestor(
+            of: find.text('GIA HẠN · KHÔNG STREAK'),
+            matching: find.byType(HvpCard))
+        .first;
+    expect(tester.getSize(withStreak).height,
+        tester.getSize(withoutStreak).height);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('renewal chart offers retry when the class directory fails',
+      (tester) async {
+    var attempts = 0;
+    await pumpHvp(tester, const Scaffold(body: AdminDashboardScreen()),
+        overrides: <Override>[
+          adminDashboardRepositoryProvider
+              .overrideWithValue(_NoCohortDashboardRepository()),
+          dashboardClassesProvider.overrideWith((ref) async {
+            attempts++;
+            throw StateError('unavailable');
+          }),
+        ]);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('GIA HẠN & GIỮ CHÂN'), 250,
+        scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('GIA HẠN & GIỮ CHÂN'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('GIA HẠN & GIỮ CHÂN'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+        find.text('Không tải được danh sách lớp · Thử lại'), 200,
+        scrollable: find.byType(Scrollable).first);
+    await tester
+        .ensureVisible(find.text('Không tải được danh sách lớp · Thử lại'));
+    await tester.pumpAndSettle();
+    final previousAttempts = attempts;
+    await tester.tap(find.text('Không tải được danh sách lớp · Thử lại'));
+    await tester.pumpAndSettle();
+    expect(attempts, previousAttempts + 1);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets(
+      'renewal chart never labels missing enrollment history as zero percent',
+      (tester) async {
+    await pumpHvp(tester, const Scaffold(body: AdminDashboardScreen()),
+        overrides: <Override>[
+          adminDashboardRepositoryProvider
+              .overrideWithValue(_NoCohortDashboardRepository()),
+          dashboardClassesProvider.overrideWith((ref) async => <ClassSummary>[
+                const ClassSummary(
+                    id: 'class-2',
+                    branchId: 'branch',
+                    name: 'Lớp chưa có dữ liệu',
+                    sessionTypeCode: 'GROUP',
+                    weekdays: [],
+                    startTime: '18:00',
+                    durationMinutes: 60,
+                    isActive: true,
+                    enrolledCount: 0),
+              ]),
+        ]);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('GIA HẠN & GIỮ CHÂN'), 250,
+        scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('GIA HẠN & GIỮ CHÂN'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('GIA HẠN & GIỮ CHÂN'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Lớp chưa có dữ liệu'), 200,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('—'), findsOneWidget);
+    expect(find.textContaining('không phải 0%'), findsNothing);
+    expect(find.textContaining('2 gói chưa xác định'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets(
+      'renewal chart renders real rates and distinguishes classes without a cohort',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpHvp(tester, const Scaffold(body: AdminDashboardScreen()),
+        overrides: <Override>[
+          adminDashboardRepositoryProvider
+              .overrideWithValue(_FakeDashboardRepository()),
+          dashboardClassesProvider.overrideWith((ref) async => <ClassSummary>[
+                const ClassSummary(
+                    id: 'class-1',
+                    branchId: 'branch',
+                    name: 'Lớp có dữ liệu',
+                    sessionTypeCode: 'GROUP',
+                    weekdays: [],
+                    startTime: '18:00',
+                    durationMinutes: 60,
+                    isActive: true,
+                    enrolledCount: 4),
+                const ClassSummary(
+                    id: 'class-2',
+                    branchId: 'branch',
+                    name: 'Lớp chưa có dữ liệu',
+                    sessionTypeCode: 'GROUP',
+                    weekdays: [],
+                    startTime: '18:00',
+                    durationMinutes: 60,
+                    isActive: true,
+                    enrolledCount: 0),
+              ]),
+        ]);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('GIA HẠN & GIỮ CHÂN'), 250,
+        scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('GIA HẠN & GIỮ CHÂN'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('GIA HẠN & GIỮ CHÂN'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Lớp có dữ liệu'), 200,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('75%'), findsWidgets);
+    expect(find.text('Lớp chưa có dữ liệu'), findsOneWidget);
+    expect(find.text('—'), findsOneWidget);
+    expect(find.textContaining('2 gói chưa xác định'), findsOneWidget);
+    expect(
+        find.bySemanticsLabel(RegExp('Lớp có dữ liệu: 75%, 3 trên 4 học viên')),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
+  });
   for (final theme in [ThemeMode.light, ThemeMode.dark]) {
     testWidgets(
         'dashboard handles narrow screens and larger text in ${theme.name}',
@@ -144,7 +513,8 @@ void main() {
           ]);
       tester.view.physicalSize = const Size(960, 2532);
       await tester.pumpAndSettle();
-      expect(find.text('Bức tranh hoạt động'), findsOneWidget);
+      expect(find.text('Đây là bức tranh hoạt động của phòng tập.'),
+          findsOneWidget);
       await tester.scrollUntilVisible(find.text('GIA HẠN & GIỮ CHÂN'), 250,
           scrollable: find.byType(Scrollable).first);
       await tester.ensureVisible(find.text('GIA HẠN & GIỮ CHÂN'));
@@ -350,11 +720,13 @@ void main() {
     await pumpHvp(tester, const Scaffold(body: AdminDashboardScreen()),
         overrides: <Override>[
           adminDashboardRepositoryProvider
-              .overrideWithValue(_FakeDashboardRepository())
+              .overrideWithValue(_FakeDashboardRepository()),
+          dashboardClassesProvider.overrideWith((ref) async => []),
         ]);
     await tester.pump();
     await tester.pump();
-    expect(find.text('Bức tranh hoạt động'), findsOneWidget);
+    expect(
+        find.text('Đây là bức tranh hoạt động của phòng tập.'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('HOẠT ĐỘNG HỌC VIÊN'), 250,
         scrollable: find.byType(Scrollable).first);
     await tester.pump();
@@ -366,11 +738,24 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('GIA HẠN & GIỮ CHÂN'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('GIỮ NHỊP TẬP'), 200,
+        scrollable: find.byType(Scrollable).first);
     expect(find.text('GIỮ NHỊP TẬP'), findsOneWidget);
     await tester.fling(find.byType(ListView), const Offset(0, -900), 1000);
     await tester.pumpAndSettle();
-    expect(find.text('NGUY CƠ KHÔNG GIA HẠN'), findsOneWidget);
+    expect(find.text('NGUY CƠ KHÔNG GIA HẠN'), findsNothing);
+    expect(find.text('Nguyễn An'), findsNothing);
+    final riskButton = find.text('Xem 1 học viên có thể không gia hạn ›');
+    await tester.scrollUntilVisible(riskButton, 200,
+        scrollable: find.byType(Scrollable).first);
+    expect(riskButton, findsOneWidget);
+    await tester.tap(riskButton);
+    await tester.pumpAndSettle();
     expect(find.text('Nguyễn An'), findsOneWidget);
+    expect(find.text('XEM HỒ SƠ'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(riskButton, findsOneWidget);
   });
 
   testWidgets(
@@ -385,7 +770,7 @@ void main() {
     await tester.pumpAndSettle();
     final weekly = tester.getBottomLeft(find.text('đi tập tuần này')).dy;
     final challenge =
-        tester.getBottomLeft(find.text('hoàn thành challenge')).dy;
+        tester.getBottomLeft(find.text('hoàn thành challenge tháng này')).dy;
     expect(weekly, lessThanOrEqualTo(challenge));
     expect(find.text('2'), findsWidgets);
     expect(find.text('2 ›'), findsNothing);
