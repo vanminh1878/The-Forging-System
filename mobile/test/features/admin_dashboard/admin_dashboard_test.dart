@@ -790,7 +790,11 @@ void main() {
     expect(find.text('2 ›'), findsNothing);
     await tester.scrollUntilVisible(find.byType(HvpSubNav), 250,
         scrollable: find.byType(Scrollable).first);
-    expect(tester.getSize(find.byType(HvpSubNav)).width, 390);
+    final dashboardWidth =
+        tester.getSize(find.byType(AdminDashboardScreen)).width;
+    final tabRect = tester.getRect(find.byType(HvpSubNav));
+    expect(tabRect.width, dashboardWidth - 32);
+    expect(tabRect.left, 16);
     await tester.scrollUntilVisible(find.text('Theo tháng'), 250,
         scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
