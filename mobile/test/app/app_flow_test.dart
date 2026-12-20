@@ -26,6 +26,8 @@ import 'package:hvp_forging/features/fighter_record/presentation/providers/fight
 import 'package:hvp_forging/features/home/domain/home_summary.dart';
 import 'package:hvp_forging/features/home/presentation/home_providers.dart';
 import 'package:hvp_forging/features/home/presentation/student_home_screen.dart';
+import 'package:hvp_forging/features/membership/domain/membership_models.dart';
+import 'package:hvp_forging/features/membership/presentation/providers/membership_providers.dart';
 import 'package:hvp_forging/features/profile/presentation/providers/profile_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -173,6 +175,10 @@ Future<ProviderContainer> _pumpApp(
         fighterRecordRepositoryProvider
             .overrideWithValue(FakeFighterRecordRepository()),
         homeRepositoryProvider.overrideWithValue(_FakeHomeRepository()),
+        myMembershipProvider.overrideWith((ref) async => const MyMembership(
+              memberStatus: MemberStatus.active,
+              renewNotice: RenewNotice.noPackage,
+            )),
       ],
       child: const HvpApp(),
     ),
@@ -249,7 +255,7 @@ void main() {
     await tester.tap(_navLabel('Trang chủ'));
     await tester.pumpAndSettle();
 
-    expect(find.text('XIN CHÀO, HỌC VIÊN HOME'), findsOneWidget);
+    expect(find.text('Xin chào, Học viên Home'), findsOneWidget);
   });
 
   const staffTabs = <AppRole, List<String>>{

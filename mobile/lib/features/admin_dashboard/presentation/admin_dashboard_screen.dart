@@ -1197,7 +1197,7 @@ class _RenewalClassBar extends StatelessWidget {
         child: Semantics(
           label: rate == null
               ? '$name: chưa có dữ liệu'
-              : '$name: gia hạn $rate%, $renewed trên $total; mức ${switch (renewalSeverity(rate!)) {
+              : '$name: gia hạn $rate%, $renewed trên $total gói; mức ${switch (renewalSeverity(rate!)) {
                   RenewalSeverity.normal => 'bình thường',
                   RenewalSeverity.warning => 'cảnh báo',
                   RenewalSeverity.critical => 'nghiêm trọng'

@@ -503,7 +503,8 @@ void main() {
     expect(find.text('—'), findsOneWidget);
     expect(find.textContaining('2 gói chưa xác định'), findsOneWidget);
     expect(
-        find.bySemanticsLabel(RegExp('Lớp có dữ liệu: 75%, 3 trên 4 học viên')),
+        find.bySemanticsLabel(RegExp(
+            'Lớp có dữ liệu: gia hạn 75%, 3 trên 4 gói; mức cảnh báo')),
         findsOneWidget);
     expect(tester.takeException(), isNull);
     semantics.dispose();
