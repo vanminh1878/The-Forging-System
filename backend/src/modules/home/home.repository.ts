@@ -80,7 +80,8 @@ export class HomeRepository {
          FROM challenges c LEFT JOIN challenge_participations p
            ON p.challenge_id=c.id AND p.member_id=$1 AND p.tenant_id=c.tenant_id
         WHERE c.status='OPEN' AND c.starts_at <= $2 AND c.ends_at > $2
-        ORDER BY (p.id IS NOT NULL) DESC,c.created_at DESC,c.id DESC LIMIT 3`,
+         ORDER BY CASE WHEN p.status = 'JOINED' THEN 0 WHEN p.id IS NULL THEN 1 ELSE 2 END,
+                  c.created_at DESC,c.id DESC LIMIT 3`,
       [memberId, now],
     );
   }

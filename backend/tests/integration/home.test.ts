@@ -52,6 +52,31 @@ describe('member home summary', () => {
     expect((await ctx.api.get('/api/v1/me/home')).status).toBe(401);
   });
 
+  it('prioritizes joined challenges, then newest open challenges, limiting the result to three', async () => {
+    const rows = await ownerQuery<{ id: string; title: string }>(
+      `INSERT INTO challenges (tenant_id,title,challenge_type,target,starts_at,ends_at,status,created_at)
+       VALUES ($1,'Dang tap','WEEKLY',1,'2026-12-01T00:00:00Z','2026-12-10T00:00:00Z','OPEN','2090-01-01'),
+              ($1,'Moi nhat','WEEKLY',1,'2026-12-01T00:00:00Z','2026-12-10T00:00:00Z','OPEN','2090-01-04'),
+              ($1,'Da thuong','WEEKLY',1,'2026-12-01T00:00:00Z','2026-12-10T00:00:00Z','OPEN','2090-01-03'),
+              ($1,'Cu hon','WEEKLY',1,'2026-12-01T00:00:00Z','2026-12-10T00:00:00Z','OPEN','2090-01-02')
+       RETURNING id,title`,
+      [ctx.tenantId],
+    );
+    const joined = rows.find((row) => row.title === 'Dang tap')!;
+    const rewarded = rows.find((row) => row.title === 'Da thuong')!;
+    await ownerQuery(
+      `INSERT INTO challenge_participations (tenant_id,challenge_id,member_id,status)
+       VALUES ($1,$2,$4,'JOINED'),($1,$3,$4,'REWARDED')`,
+      [ctx.tenantId, joined.id, rewarded.id, memberId],
+    );
+
+    const res = await ctx.api.get('/api/v1/me/home').set(bearer(token));
+    expect(res.status).toBe(200);
+    expect(res.body.data.openChallenges.map((row: { title: string }) => row.title)).toEqual([
+      'Dang tap', 'Moi nhat', 'Cu hon',
+    ]);
+  });
+
   it('aggregates balances, the nearest enrolled session, and current open challenges', async () => {
     const coach = await createStaff({ role: 'COACH', fullName: 'Coach Home', phone: nextPhone() });
     const [branch] = await ownerQuery<{ id: string; name: string }>(

@@ -41,9 +41,21 @@ class DashboardActivity {
 }
 
 class DashboardAttendancePoint {
-  const DashboardAttendancePoint({required this.day, required this.count});
+  const DashboardAttendancePoint(
+      {required this.day,
+      required this.count,
+      this.uniqueMembers,
+      this.eligibleMembers,
+      this.eligibleAttended,
+      this.hasPastSessions});
   final String day;
   final int count;
+  final int? uniqueMembers;
+  final int? eligibleMembers;
+  final int? eligibleAttended;
+  final bool? hasPastSessions;
+
+  int get displayedCount => uniqueMembers ?? count;
 }
 
 class DashboardWeeklyGoal {

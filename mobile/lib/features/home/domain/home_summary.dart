@@ -23,11 +23,15 @@ class HomeSummary {
 class HomeSession {
   const HomeSession(
       {required this.title,
+      this.id,
+      this.endsAt,
       required this.startsAt,
       required this.branchName,
       required this.coachName});
   final String? title;
+  final String? id;
   final DateTime startsAt;
+  final DateTime? endsAt;
   final String branchName;
   final String coachName;
 }
@@ -35,12 +39,14 @@ class HomeSession {
 class HomeChallenge {
   const HomeChallenge(
       {required this.title,
+      this.description,
       required this.target,
       required this.progressValue,
       required this.rewardDp,
       required this.rewardMarks,
       required this.endsAt});
   final String title;
+  final String? description;
   final int target;
   final int? progressValue;
   final int rewardDp;

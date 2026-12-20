@@ -14,6 +14,7 @@ class HomeRepositoryImpl implements HomeRepository {
       final challenge = asMap(value);
       return HomeChallenge(
         title: str(challenge, 'title'),
+        description: strOrNull(challenge, 'description'),
         target: intOf(challenge, 'target'),
         progressValue: challenge['progressValue'] == null
             ? null
@@ -36,8 +37,10 @@ class HomeRepositoryImpl implements HomeRepository {
       nextSession: session.isEmpty
           ? null
           : HomeSession(
+              id: strOrNull(session, 'id'),
               title: strOrNull(session, 'title'),
               startsAt: dateOrNull(session, 'startsAt')!,
+              endsAt: dateOrNull(session, 'endsAt'),
               branchName: str(session, 'branchName'),
               coachName: str(session, 'coachName')),
       openChallenges: challenges,

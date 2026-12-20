@@ -165,35 +165,67 @@ export class DashboardRepository {
           GROUP BY r.name,d.status ORDER BY count(*) DESC,r.name LIMIT 8`,
         [scope.from, scope.to, branches],
       ),
-      sql.many<{ day: string; attendanceCount: number }>(
-        `WITH days AS (
+      sql.many<{ day: string; attendanceCount: number; uniqueMembers: number; eligibleMembers: number; eligibleAttended: number; hasPastSessions: boolean }>(
+        `WITH eligible AS (
+           SELECT m.user_id FROM members m
+           WHERE m.status='ACTIVE' AND m.duplicate_of_member_id IS NULL
+             AND ($4::uuid IS NOT NULL OR cardinality($3::uuid[])=0 OR m.home_branch_id=ANY($3::uuid[]))
+             AND ($4::uuid IS NULL OR EXISTS (
+               SELECT 1 FROM class_enrollments e JOIN classes c ON c.id=e.class_id
+               WHERE e.member_id=m.user_id AND e.class_id=$4 AND e.status='ACTIVE'
+                 AND e.start_date <= ($5::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+                 AND (e.end_date IS NULL OR e.end_date >= ($5::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)
+                 AND (cardinality($3::uuid[])=0 OR c.branch_id=ANY($3::uuid[]))
+             ))
+         ), days AS (
            SELECT generate_series(
              ($1::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,
              (($2::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 1),
              interval '1 day'
            )::date AS day
          )
-         SELECT to_char(days.day, 'YYYY-MM-DD') AS day, count(a.id)::int AS attendance_count
+         SELECT to_char(days.day, 'YYYY-MM-DD') AS day, count(a.id)::int AS attendance_count,
+                count(DISTINCT a.member_id) FILTER (WHERE s.starts_at < $5 AND s.status <> 'CANCELLED')::int AS unique_members,
+                (SELECT count(*)::int FROM eligible) AS eligible_members,
+                count(DISTINCT eligible.user_id) FILTER (WHERE s.starts_at < $5 AND s.status <> 'CANCELLED')::int AS eligible_attended,
+                COALESCE(bool_or(s.starts_at < $5 AND s.status <> 'CANCELLED'), false) AS has_past_sessions
            FROM days
            LEFT JOIN sessions s ON (s.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = days.day
               AND (cardinality($3::uuid[])=0 OR s.branch_id=ANY($3::uuid[])) AND ($4::uuid IS NULL OR s.class_id=$4)
-           LEFT JOIN attendances a ON a.session_id = s.id AND a.attendance_status = 'CONFIRMED_PASS'
+            LEFT JOIN attendances a ON a.session_id = s.id AND a.attendance_status = 'CONFIRMED_PASS'
+            LEFT JOIN eligible ON eligible.user_id=a.member_id
           GROUP BY days.day
           ORDER BY days.day`,
-        [scope.chartFrom ?? scope.from, scope.chartTo ?? scope.to, branches, scope.classId ?? null],
+        [scope.chartFrom ?? scope.from, scope.chartTo ?? scope.to, branches, scope.classId ?? null, scope.now],
       ),
       sql.scalar<number>(`SELECT count(*)::int FROM (${this.riskMembersSql()}) risks`, [scope.now, branches]),
-      sql.many<{ day: string; attendanceCount: number }>(
-        `WITH months AS (
+      sql.many<{ day: string; attendanceCount: number; uniqueMembers: number; eligibleMembers: number; eligibleAttended: number; hasPastSessions: boolean }>(
+        `WITH eligible AS (
+           SELECT m.user_id FROM members m
+           WHERE m.status='ACTIVE' AND m.duplicate_of_member_id IS NULL
+             AND ($4::uuid IS NOT NULL OR cardinality($3::uuid[])=0 OR m.home_branch_id=ANY($3::uuid[]))
+             AND ($4::uuid IS NULL OR EXISTS (
+               SELECT 1 FROM class_enrollments e JOIN classes c ON c.id=e.class_id
+               WHERE e.member_id=m.user_id AND e.class_id=$4 AND e.status='ACTIVE'
+                 AND e.start_date <= ($2::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+                 AND (e.end_date IS NULL OR e.end_date >= ($2::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)
+                 AND (cardinality($3::uuid[])=0 OR c.branch_id=ANY($3::uuid[]))
+             ))
+         ), months AS (
            SELECT generate_series(date_trunc('year', $1::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh'),
              date_trunc('year', $1::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh') + interval '11 months',
              interval '1 month') AS month
          )
-         SELECT to_char(months.month, 'YYYY-MM-DD') AS day, count(a.id)::int AS attendance_count
+         SELECT to_char(months.month, 'YYYY-MM-DD') AS day, count(a.id)::int AS attendance_count,
+                count(DISTINCT a.member_id) FILTER (WHERE s.starts_at < $2 AND s.status <> 'CANCELLED')::int AS unique_members,
+                (SELECT count(*)::int FROM eligible) AS eligible_members,
+                count(DISTINCT eligible.user_id) FILTER (WHERE s.starts_at < $2 AND s.status <> 'CANCELLED')::int AS eligible_attended,
+                COALESCE(bool_or(s.starts_at < $2 AND s.status <> 'CANCELLED'), false) AS has_past_sessions
            FROM months
            LEFT JOIN sessions s ON date_trunc('month', s.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh') = months.month
              AND s.starts_at < $2 AND (cardinality($3::uuid[])=0 OR s.branch_id=ANY($3::uuid[])) AND ($4::uuid IS NULL OR s.class_id=$4)
-           LEFT JOIN attendances a ON a.session_id=s.id AND a.attendance_status='CONFIRMED_PASS'
+            LEFT JOIN attendances a ON a.session_id=s.id AND a.attendance_status='CONFIRMED_PASS'
+            LEFT JOIN eligible ON eligible.user_id=a.member_id
           GROUP BY months.month ORDER BY months.month`,
         [scope.chartFrom ?? scope.from, scope.now, branches, scope.classId ?? null],
       ),
