@@ -20,7 +20,9 @@ import '../../../core/widgets/stat_tile.dart';
 import '../../auth/presentation/providers/auth_controller.dart';
 import '../domain/dashboard_summary.dart';
 import 'admin_dashboard_providers.dart';
+import 'attendance_warning.dart';
 import 'dashboard_risk_list_screen.dart';
+import 'renewal_severity.dart';
 
 class AdminDashboardScreen extends ConsumerStatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -609,7 +611,10 @@ class _AttendanceChartState extends ConsumerState<_AttendanceChart> {
     final points = _monthly ? widget.monthlySeries : widget.series;
     final dashboard = ref.watch(adminDashboardProvider);
     final max = points.fold(
-        0, (value, point) => value > point.count ? value : point.count);
+        0,
+        (value, point) => value > attendanceChartCount(point, monthly: _monthly)
+            ? value
+            : attendanceChartCount(point, monthly: _monthly));
     return HvpCard(
       child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -722,9 +727,16 @@ class _AttendanceChartState extends ConsumerState<_AttendanceChart> {
             const SizedBox(height: 8),
             Text(
                 _monthly
-                    ? 'Lượt điểm danh theo tháng trong năm đã chọn; tháng tương lai chưa có dữ liệu.'
-                    : 'Số lượt check-in được Coach xác nhận trong kỳ.',
+                    ? (points.any((point) => point.uniqueMembers == null)
+                        ? 'Lượt điểm danh theo tháng (API chưa hỗ trợ số học viên duy nhất).'
+                        : 'Số học viên khác nhau đi tập theo tháng; tháng tương lai chưa có dữ liệu.')
+                    : (points.any((point) => point.uniqueMembers == null)
+                        ? 'Lượt check-in theo ngày (API chưa hỗ trợ số học viên duy nhất).'
+                        : 'Số học viên khác nhau được Coach xác nhận theo ngày.'),
                 style: context.txt.bodySmall),
+            Text(
+                'Kỳ hiện tại chỉ tính học viên thuộc sĩ số hiện tại. Đỏ: đi tập không quá 1/3 sĩ số; dữ liệu cũ hoặc chưa có buổi tập không cảnh báo.',
+                style: context.txt.caption),
             const SizedBox(height: 14),
             if (dashboard.isLoading)
               const SizedBox(
@@ -763,12 +775,14 @@ class _AttendanceChartState extends ConsumerState<_AttendanceChart> {
                           child: Semantics(
                         label: points
                             .map((point) =>
-                                'Tháng ${point.day.substring(5, 7)}: ${point.count} lượt')
+                                'Tháng ${point.day.substring(5, 7)}: ${attendanceChartCount(point, monthly: true)} ${point.uniqueMembers == null ? 'lượt' : 'học viên'}${attendanceWarning(point, monthly: true) ? ', cảnh báo không quá một phần ba sĩ số' : ''}')
                             .join(', '),
                         child: CustomPaint(
                             size: Size.infinite,
                             painter: _MonthlyChartPainter(
-                                points: points, color: context.hvp.gold)),
+                                points: points,
+                                color: context.hvp.gold,
+                                warningColor: context.hvp.red)),
                       )),
                       Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -804,19 +818,34 @@ class _AttendanceChartState extends ConsumerState<_AttendanceChart> {
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: <Widget>[
-                                  Text('${point.count}',
-                                      style: context.txt.caption),
+                                  Semantics(
+                                    label:
+                                        '${point.day}: ${attendanceChartCount(point, monthly: false)} ${point.uniqueMembers == null ? 'lượt' : 'học viên'}${attendanceWarning(point, monthly: false) ? ', cảnh báo không quá một phần ba sĩ số' : ''}',
+                                    child: Text(
+                                        '${attendanceChartCount(point, monthly: false)}',
+                                        style: context.txt.caption.copyWith(
+                                            color: attendanceWarning(point,
+                                                    monthly: false)
+                                                ? context.hvp.red
+                                                : null)),
+                                  ),
                                   const SizedBox(height: 4),
                                   Expanded(
                                     child: Align(
                                       alignment: Alignment.bottomCenter,
                                       child: FractionallySizedBox(
-                                        heightFactor:
-                                            max == 0 ? 0 : point.count / max,
+                                        heightFactor: max == 0
+                                            ? 0
+                                            : attendanceChartCount(point,
+                                                    monthly: false) /
+                                                max,
                                         widthFactor: .72,
                                         child: DecoratedBox(
                                           decoration: BoxDecoration(
-                                            color: context.hvp.gold,
+                                            color: attendanceWarning(point,
+                                                    monthly: false)
+                                                ? context.hvp.red
+                                                : context.hvp.gold,
                                             borderRadius:
                                                 const BorderRadius.vertical(
                                                     top: Radius.circular(3)),
@@ -843,7 +872,7 @@ class _AttendanceChartState extends ConsumerState<_AttendanceChart> {
               _MetricRow(
                   label: 'Trung bình mỗi ngày',
                   value:
-                      '${(points.fold<int>(0, (sum, point) => sum + point.count) / points.length).toStringAsFixed(1)} lượt'),
+                      '${(points.fold<int>(0, (sum, point) => sum + attendanceChartCount(point, monthly: false)) / points.length).toStringAsFixed(1)} ${points.any((point) => point.uniqueMembers == null) ? 'lượt' : 'học viên'}'),
             ],
           ]),
     );
@@ -851,21 +880,30 @@ class _AttendanceChartState extends ConsumerState<_AttendanceChart> {
 }
 
 class _MonthlyChartPainter extends CustomPainter {
-  const _MonthlyChartPainter({required this.points, required this.color});
+  const _MonthlyChartPainter(
+      {required this.points, required this.color, required this.warningColor});
   final List<DashboardAttendancePoint> points;
   final Color color;
+  final Color warningColor;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (points.isEmpty) return;
     final max = points.fold<int>(
-        0, (value, point) => point.count > value ? point.count : value);
+        0,
+        (value, point) => attendanceChartCount(point, monthly: true) > value
+            ? attendanceChartCount(point, monthly: true)
+            : value);
     final line = Path();
     for (var index = 0; index < points.length; index++) {
       final x =
           points.length == 1 ? 0.0 : size.width * index / (points.length - 1);
       final y = size.height -
-          (max == 0 ? 0 : points[index].count / max * (size.height - 6));
+          (max == 0
+              ? 0
+              : attendanceChartCount(points[index], monthly: true) /
+                  max *
+                  (size.height - 6));
       if (index == 0) {
         line.moveTo(x, y);
       } else {
@@ -883,11 +921,26 @@ class _MonthlyChartPainter extends CustomPainter {
           ..color = color
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2);
+    for (var index = 0; index < points.length; index++) {
+      if (!attendanceWarning(points[index], monthly: true)) continue;
+      final x =
+          points.length == 1 ? 0.0 : size.width * index / (points.length - 1);
+      final y = size.height -
+          (max == 0
+              ? 0
+              : attendanceChartCount(points[index], monthly: true) /
+                  max *
+                  (size.height - 6));
+      canvas.drawCircle(Offset(x, y.clamp(3.0, size.height - 3.0)), 3,
+          Paint()..color = warningColor);
+    }
   }
 
   @override
   bool shouldRepaint(covariant _MonthlyChartPainter oldDelegate) =>
-      oldDelegate.points != points || oldDelegate.color != color;
+      oldDelegate.points != points ||
+      oldDelegate.color != color ||
+      oldDelegate.warningColor != warningColor;
 }
 
 class _RanksAndMarks extends StatelessWidget {
@@ -1100,6 +1153,9 @@ class _RenewalClassChart extends ConsumerWidget {
             const SizedBox(height: 6),
             Text('Tỷ lệ gói hết hiệu lực trong kỳ có gói nối tiếp.',
                 style: context.txt.bodySmall),
+            Text(
+                'Màu theo tỷ lệ chưa gia hạn: dưới 20% bình thường · 20–39% cảnh báo · từ 40% nghiêm trọng. Đây không phải dự báo nghỉ tập.',
+                style: context.txt.caption),
             const SizedBox(height: 12),
             for (final item in retention.classes)
               _RenewalClassBar(
@@ -1141,7 +1197,11 @@ class _RenewalClassBar extends StatelessWidget {
         child: Semantics(
           label: rate == null
               ? '$name: chưa có dữ liệu'
-              : '$name: $rate%, $renewed trên $total học viên',
+              : '$name: gia hạn $rate%, $renewed trên $total; mức ${switch (renewalSeverity(rate!)) {
+                  RenewalSeverity.normal => 'bình thường',
+                  RenewalSeverity.warning => 'cảnh báo',
+                  RenewalSeverity.critical => 'nghiêm trọng'
+                }}',
           child: Row(children: <Widget>[
             Expanded(flex: 4, child: Text(name, style: context.txt.bodySmall)),
             const SizedBox(width: 10),
@@ -1149,6 +1209,9 @@ class _RenewalClassBar extends StatelessWidget {
                 flex: 5,
                 child: LinearProgressIndicator(
                   value: rate == null ? 0 : (rate! / 100).clamp(0.0, 1.0),
+                  color: rate == null
+                      ? context.hvp.borderStrong
+                      : renewalSeverityColor(context, renewalSeverity(rate!)),
                   backgroundColor: context.hvp.borderStrong,
                   minHeight: 8,
                 )),

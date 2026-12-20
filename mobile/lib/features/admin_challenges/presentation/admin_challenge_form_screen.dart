@@ -208,16 +208,10 @@ class _AdminChallengeFormScreenState
                           ? 'Nhập ít nhất 2 ký tự.'
                           : null),
                   const SizedBox(height: 12),
-                  HvpTextField(
-                      label: 'Mã Challenge',
-                      controller: _code,
-                      hint: 'Không bắt buộc, VD: DAILY-001',
-                      maxLength: 64,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(
-                            RegExp('[a-zA-Z0-9_-]'))
-                      ]),
-                  const SizedBox(height: 12),
+                  if (_editing && _code.text.isNotEmpty) ...[
+                    Text('Mã Challenge: ${_code.text}'),
+                    const SizedBox(height: 12),
+                  ],
                   HvpTextField(
                       label: 'Mô tả',
                       controller: _description,
@@ -321,13 +315,18 @@ class _AdminChallengeFormScreenState
                 ])));
   }
 
-  Widget _select(String label, String value, List<String> values,
-          String Function(String) labelMapper, ValueChanged<String?> onChanged) =>
+  Widget _select(
+          String label,
+          String value,
+          List<String> values,
+          String Function(String) labelMapper,
+          ValueChanged<String?> onChanged) =>
       DropdownButtonFormField<String>(
           initialValue: value,
           decoration: InputDecoration(labelText: label),
           items: values
-              .map((v) => DropdownMenuItem(value: v, child: Text(labelMapper(v))))
+              .map((v) =>
+                  DropdownMenuItem(value: v, child: Text(labelMapper(v))))
               .toList(),
           onChanged: onChanged);
   Widget _dateTile(String label, DateTime value, VoidCallback tap) => ListTile(

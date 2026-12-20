@@ -35,7 +35,16 @@ describe('CHL-01 admin Challenge APIs', () => {
     const defaults = await ctx.api.post('/api/v1/admin/challenges').set(bearer(adminToken))
       .send({ title: 'Defaults only', challengeType: 'DAILY', startsAt: input.startsAt, endsAt: input.endsAt });
     expect(defaults.status).toBe(201);
-    expect(defaults.body.data).toMatchObject({ context: 'SESSION', target: 1, rewardDp: 0, rewardMarks: 0, code: null, description: null });
+    expect(defaults.body.data).toMatchObject({ context: 'SESSION', target: 1, rewardDp: 0, rewardMarks: 0, description: null });
+    expect(defaults.body.data.code).toMatch(/^CHL-\d{4}$/);
+  });
+
+  it('generates distinct sequential codes for concurrent creates', async () => {
+    const [first, second] = await Promise.all([create(), create()]);
+    expect(first.code).toMatch(/^CHL-\d{4}$/);
+    expect(second.code).toMatch(/^CHL-\d{4}$/);
+    const numbers = [first.code, second.code].map((code: string) => Number(code.slice(4))).sort((a: number, b: number) => a - b);
+    expect(numbers[1]).toBe(numbers[0] + 1);
   });
 
   it('updates fields without publishing, records before/after, and does not audit no-ops', async () => {

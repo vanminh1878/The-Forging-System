@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { fixedClock, resetClock, setClock } from '../../src/common/utils/clock';
 import { sql } from '../../src/db/sql';
-import { bearer, bootTestApp, createStaff, login, nextPhone, registerMember } from '../helpers/test-app';
+import { bearer, bootTestApp, createStaff, login, nextPhone, ownerQuery, registerMember } from '../helpers/test-app';
 import type { TestContext } from '../helpers/test-app';
 
 const NOW = new Date('2026-12-02T03:00:00Z');
@@ -61,6 +61,38 @@ describe('admin dashboard', () => {
     expect(risks.body.meta).toMatchObject({ page: 1, limit: 1 });
     expect(risks.body.meta.total).toBeGreaterThanOrEqual(1);
     expect(risks.body.data).toHaveLength(1);
+  });
+
+  it('counts distinct students and the current filtered class cohort without treating empty days as sessions', async () => {
+    const coach = await createStaff({ role: 'COACH', fullName: 'Coach Graph', phone: nextPhone() });
+    const [branch] = await ownerQuery<{ id: string }>(`SELECT id FROM branches WHERE tenant_id=$1 AND code='Q1'`, [ctx.tenantId]);
+    const [klass] = await ownerQuery<{ id: string }>(
+      `INSERT INTO classes (tenant_id,branch_id,name,session_type_code,weekdays,start_time,duration_minutes)
+       VALUES ($1,$2,'Graph class','GROUP','{3}','08:00',30) RETURNING id`, [ctx.tenantId, branch.id],
+    );
+    await ownerQuery(`INSERT INTO class_enrollments (tenant_id,class_id,member_id,start_date,status)
+      VALUES ($1,$2,$3,'2026-01-01','ACTIVE')`, [ctx.tenantId, klass.id, memberId]);
+    const sessions = await ownerQuery<{ id: string }>(
+      `INSERT INTO sessions (tenant_id,class_id,branch_id,session_type_code,coach_id,starts_at,ends_at,status)
+       VALUES ($1,$2,$3,'GROUP',$4,'2026-12-02T01:00:00Z','2026-12-02T01:30:00Z','COMPLETED'),
+              ($1,$2,$3,'GROUP',$4,'2026-12-02T02:00:00Z','2026-12-02T02:30:00Z','COMPLETED') RETURNING id`,
+      [ctx.tenantId, klass.id, branch.id, coach.userId],
+    );
+    await ownerQuery(`INSERT INTO attendances (tenant_id,session_id,member_id,attendance_status,counts_daily_limit)
+      VALUES ($1,$2,$4,'CONFIRMED_PASS',false),($1,$3,$4,'CONFIRMED_PASS',false)`,
+    [ctx.tenantId, sessions[0].id, sessions[1].id, memberId]);
+    const result = await ctx.api.get('/api/v1/admin/dashboard')
+      .query({ period: 'MONTH', chartMonth: '2026-12', classId: klass.id }).set(bearer(adminToken));
+    expect(result.status, JSON.stringify(result.body)).toBe(200);
+    expect(result.body.data.activity.attendanceSeries).toContainEqual(expect.objectContaining({
+      day: '2026-12-02', attendanceCount: 2, uniqueMembers: 1, eligibleMembers: 1, eligibleAttended: 1, hasPastSessions: true,
+    }));
+    expect(result.body.data.activity.monthlyAttendanceSeries).toContainEqual(expect.objectContaining({
+      day: '2026-12-01', uniqueMembers: 1, eligibleMembers: 1, eligibleAttended: 1, hasPastSessions: true,
+    }));
+    expect(result.body.data.activity.monthlyAttendanceSeries).toContainEqual(expect.objectContaining({
+      day: '2026-11-01', hasPastSessions: false,
+    }));
   });
 
   it('lists risk members for admins and searches by member name', async () => {

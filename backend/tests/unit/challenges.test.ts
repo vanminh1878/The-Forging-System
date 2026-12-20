@@ -34,7 +34,7 @@ describe('Challenge validation', () => {
 });
 
 describe('Challenge creation and editing', () => {
-  const repo = { find: vi.fn(), codeExists: vi.fn(), hasParticipants: vi.fn(), create: vi.fn(), update: vi.fn() };
+  const repo = { find: vi.fn(), codeExists: vi.fn(), lockCode: vi.fn(), nextCode: vi.fn(), hasParticipants: vi.fn(), create: vi.fn(), update: vi.fn() };
   const audit = { record: vi.fn() };
   const service = new ChallengeService(repo as unknown as ChallengeRepository, audit as unknown as AuditService);
   let row: ChallengeView;
@@ -44,6 +44,7 @@ describe('Challenge creation and editing', () => {
     row = { ...createChallengeBody.parse(valid), id: 'challenge-id', startsAt: new Date(valid.startsAt), endsAt: new Date(valid.endsAt), status: 'DRAFT', createdBy: 'actor-id', createdAt: new Date('2026-09-01'), updatedAt: new Date('2026-09-01') };
     repo.find.mockResolvedValue(row);
     repo.codeExists.mockResolvedValue(false);
+    repo.nextCode.mockResolvedValue('CHL-0001');
     repo.hasParticipants.mockResolvedValue(false);
     repo.create.mockResolvedValue(row);
     repo.update.mockImplementation(async (_id, data) => ({ ...row, ...data }));
@@ -54,6 +55,13 @@ describe('Challenge creation and editing', () => {
     expect(result.status).toBe('DRAFT');
     expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ startsAt: new Date(valid.startsAt) }), 'actor-id');
     expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ actorId: 'actor-id', action: 'CHALLENGE_CREATED', entityId: row.id }));
+  });
+
+  it('generates a code when the client does not provide one', async () => {
+    await service.create(createChallengeBody.parse({ ...valid, code: null }), 'actor-id');
+    expect(repo.lockCode).toHaveBeenCalledOnce();
+    expect(repo.nextCode).toHaveBeenCalledOnce();
+    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ code: 'CHL-0001' }), 'actor-id');
   });
 
   it('rejects equal/reversed dates before any insert', async () => {

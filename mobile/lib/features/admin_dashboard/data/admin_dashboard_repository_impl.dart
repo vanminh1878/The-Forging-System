@@ -43,13 +43,35 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
           attendanceSeries: asList(activity['attendanceSeries']).map((v) {
             final x = asMap(v);
             return DashboardAttendancePoint(
-                day: str(x, 'day'), count: intOf(x, 'attendanceCount'));
+                day: str(x, 'day'),
+                count: intOf(x, 'attendanceCount'),
+                uniqueMembers: x['uniqueMembers'] == null
+                    ? null
+                    : intOf(x, 'uniqueMembers'),
+                eligibleMembers: x['eligibleMembers'] == null
+                    ? null
+                    : intOf(x, 'eligibleMembers'),
+                eligibleAttended: x['eligibleAttended'] == null
+                    ? null
+                    : intOf(x, 'eligibleAttended'),
+                hasPastSessions: x['hasPastSessions'] as bool?);
           }).toList(growable: false),
           monthlyAttendanceSeries:
               asList(activity['monthlyAttendanceSeries']).map((v) {
             final x = asMap(v);
             return DashboardAttendancePoint(
-                day: str(x, 'day'), count: intOf(x, 'attendanceCount'));
+                day: str(x, 'day'),
+                count: intOf(x, 'attendanceCount'),
+                uniqueMembers: x['uniqueMembers'] == null
+                    ? null
+                    : intOf(x, 'uniqueMembers'),
+                eligibleMembers: x['eligibleMembers'] == null
+                    ? null
+                    : intOf(x, 'eligibleMembers'),
+                eligibleAttended: x['eligibleAttended'] == null
+                    ? null
+                    : intOf(x, 'eligibleAttended'),
+                hasPastSessions: x['hasPastSessions'] as bool?);
           }).toList(growable: false)),
       weeklyGoal: DashboardWeeklyGoal(
           membersAtGoal: intOf(weekly, 'membersAtGoal'),

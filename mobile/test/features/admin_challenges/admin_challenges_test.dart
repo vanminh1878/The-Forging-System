@@ -138,6 +138,7 @@ void main() {
     await pumpHvp(tester, const AdminChallengeFormScreen(),
         overrides: [adminChallengeRepositoryProvider.overrideWithValue(repo)]);
     final title = tester.widget<HvpTextField>(find.byType(HvpTextField).first);
+    expect(find.text('Mã Challenge'), findsNothing);
     expect(title.validator!(' '), 'Nhập ít nhất 2 ký tự.');
     expect(title.validator!('Thử thách mới'), isNull);
   });

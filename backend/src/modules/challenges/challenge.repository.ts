@@ -1,4 +1,5 @@
 import { db } from '../../db/database';
+import { conflict } from '../../common/errors/app-error';
 import { sql } from '../../db/sql';
 import type { ChallengeFilter, CreateChallengeInput, StaffParticipationFilter } from './challenge.validation';
 
@@ -82,6 +83,21 @@ export class ChallengeRepository {
       code,
       exceptId,
     ]));
+  }
+
+  async lockCode(): Promise<void> {
+    await sql.exec(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [
+      `challenge-code:${db.currentTenantId()}`,
+    ]);
+  }
+
+  async nextCode(): Promise<string> {
+    const next = await sql.scalar<number>(
+      `SELECT COALESCE(MAX(substring(code FROM '^CHL-([0-9]{4})$')::int), 0) + 1
+       FROM challenges WHERE code ~ '^CHL-[0-9]{4}$'`,
+    );
+    if ((next ?? 1) > 9999) throw conflict('Đã hết mã Challenge khả dụng.', 'CHALLENGE_CODE_EXHAUSTED');
+    return `CHL-${String(next ?? 1).padStart(4, '0')}`;
   }
 
   async hasParticipants(id: string): Promise<boolean> {

@@ -354,6 +354,8 @@ export class ChallengeService {
   async create(input: CreateChallengeInput, actorId: string): Promise<ChallengeView> {
     const data = { ...input, startsAt: new Date(input.startsAt), endsAt: new Date(input.endsAt) };
     this.validateDates(data);
+    await this.repo.lockCode();
+    data.code ??= await this.repo.nextCode();
     await this.ensureUniqueCode(data.code);
     const after = await this.repo.create(data, actorId);
     await this.audit.record({
@@ -367,6 +369,7 @@ export class ChallengeService {
   }
 
   async update(id: string, input: UpdateChallengeInput, actorId: string): Promise<ChallengeView> {
+    if (input.code !== undefined) await this.repo.lockCode();
     const before = await this.repo.find(id, true);
     if (!before) throw notFound('Challenge');
     if (before.status === 'CANCELLED')
